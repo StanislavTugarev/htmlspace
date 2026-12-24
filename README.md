@@ -1,42 +1,37 @@
-# Пространство htmldrop
+# htmlspace
 
-Этот репозиторий хранит страницы, которые публикует Telegram-бот htmldrop, и выкладывает их на GitHub Pages. На корне сайта находится навигатор со списком опубликованных страниц.
+This repository is an [htmldrop](https://github.com/StanislavTugarev/htmldrop) space. It stores the pages published by the Telegram bot [@htmldrop_bot](https://t.me/htmldrop_bot) and serves them on GitHub Pages. The site root, [stanislavtugarev.github.io/htmlspace](https://stanislavtugarev.github.io/htmlspace/), is a navigator with the list of published pages.
 
-> **Внимание: GitHub Pages публичен.** Страницу может открыть любой, у кого есть ссылка, даже если сам репозиторий приватный. Unlisted-страницы не попадают в навигатор, но защищены только тем, что их адрес трудно угадать. Не публикуйте то, что не готовы показать посторонним.
+> **Warning: GitHub Pages is public.** Anyone who has the link can open a page. Do not publish anything you are not ready to show to strangers.
 
-## Как поднять своё пространство
+## What unlisted and deleted pages do not protect from
 
-1. Нажмите **Use this template → Create a new repository**. Задайте имя, например `pages`. Репозиторий может быть публичным или приватным, но на бесплатном тарифе GitHub Pages работает только для публичных репозиториев.
-2. В новом репозитории откройте **Settings → Pages** и в поле **Source** выберите **GitHub Actions**.
-3. Откройте **Actions** и запустите workflow **Deploy Pages** вручную (**Run workflow**). Когда он завершится, по адресу `https://<owner>.github.io/<repo>/` откроется пустой навигатор.
-4. Дайте боту доступ к репозиторию.
-   - **Фаза 1 (свой бот, токен):** в **Settings → Developer settings → Personal access tokens → Fine-grained tokens** создайте токен:
-     - *Repository access:* **Only select repositories** → этот репозиторий;
-     - *Permissions:* **Contents: Read and write**, **Pull requests: Read and write**. Больше ничего не нужно.
+- **Unlisted is not private.** An unlisted page is not shown in the navigator and has a hard-to-guess address. But this repository is public, so the page is visible in its file list, in the `p/` folder, and in the pull requests.
+- **Deleted is not erased.** Deleting a page removes it from the site and from the current files. It stays in the git history and in the merged pull requests.
 
-     Токен и данные репозитория передайте тому, кто запускает бота (переменные `BOOTSTRAP_*`).
-   - **Фаза 2 (общий бот):** установите GitHub App бота на этот репозиторий по ссылке из команды `/connect`.
-5. Название и подзаголовок навигатора меняются в `site.json`.
+## How the repository is organized
 
-## Как устроен репозиторий
-
-| В репозитории | Адрес на сайте |
+| In the repository | Address on the site |
 |---|---|
-| `pages/<slug>/index.html` | `https://<owner>.github.io/<repo>/<slug>/` — показывается в навигаторе |
-| `p/<id>/index.html` | `https://<owner>.github.io/<repo>/p/<id>/` — unlisted, в навигаторе нет |
-| `site.json` | заголовок навигатора |
+| `pages/<slug>/index.html` | `https://stanislavtugarev.github.io/htmlspace/<slug>/` — shown in the navigator |
+| `p/<id>/index.html` | `https://stanislavtugarev.github.io/htmlspace/p/<id>/` — unlisted, not in the navigator |
+| `site.json` | the navigator's title and subtitle |
 
-Рядом с каждой страницей лежит `meta.json` (заголовок, описание, даты). Его пишет бот, а генератор навигатора читает. На сайт этот файл не попадает. Имя `p` для listed-страницы зарезервировано.
+Next to every page there is a `meta.json` (title, description, dates). The bot writes it and the navigator generator reads it. It is not copied to the site. The name `p` is reserved and cannot be used for a listed page.
 
-Публикация идёт через pull request: бот коммитит страницу в отдельную ветку, открывает PR и сразу его мержит. Каждый push в `main` запускает workflow `Deploy Pages`. Он скачивает генератор `build-index` из релизов htmldrop, собирает сайт и деплоит его.
+Publishing goes through a pull request: the bot commits the page to a separate branch, opens a PR and merges it right away. Deleting works the same way. Every push to `main` runs the `Deploy Pages` workflow, which downloads the `build-index` generator from the htmldrop releases, builds the site and deploys it.
 
-## Обновление генератора
+## Upgrading the generator
 
-Версия и контрольная сумма `build-index` зафиксированы в `.github/workflows/pages.yml`:
+The version and checksum of `build-index` are pinned in `.github/workflows/pages.yml`:
 
 ```yaml
 BUILD_INDEX_VERSION: v0.1.0
 BUILD_INDEX_SHA256: …
 ```
 
-Генератор выполняется с токеном этого репозитория, поэтому мы не используем `latest`. Чтобы обновить генератор, замените обе строки значениями из описания нужного [релиза htmldrop](https://github.com/StanislavTugarev/htmldrop/releases).
+The generator runs with this repository's token, so `latest` is not used. To upgrade it, replace both lines with the values from the notes of the [htmldrop release](https://github.com/StanislavTugarev/htmldrop/releases) you want.
+
+## Your own space
+
+Create a repository from [htmldrop-template](https://github.com/StanislavTugarev/htmldrop-template) and follow its README.
