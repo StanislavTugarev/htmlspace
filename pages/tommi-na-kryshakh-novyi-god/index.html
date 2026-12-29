@@ -132,9 +132,8 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 #wear{background:var(--gold);color:#201532;box-shadow:inset 0 3px #fff098,inset 0 -4px #ee8a43,0 4px 0 #10102d;margin:auto;width:min(234px,95%);padding:10px;font-size:18px;min-height:46px}
 #wear:disabled{background:#38385f;color:#d2d3ef;box-shadow:inset 0 0 0 2px #565887,0 4px 0 #14112c}
 #wear.on{background:#204258;color:var(--mint);box-shadow:inset 0 0 0 2px #327878,0 4px #14112c}
-#looks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(12px,1.6vw,20px)}
-.skin:nth-child(5){grid-column:2/span 2}
-.skin{grid-column:span 2;min-width:0;position:relative;padding:0 0 10px;display:flex;flex-direction:column;gap:4px;font-size:clamp(15px,1.6vw,20px);background:linear-gradient(#484683,#26244e 68%)}
+#looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,20px)}
+.skin{min-width:0;position:relative;padding:0 0 10px;display:flex;flex-direction:column;gap:4px;font-size:clamp(15px,1.6vw,20px);background:linear-gradient(#484683,#26244e 68%)}
 .skin canvas{width:100%;height:0;flex:auto;min-height:84px;object-fit:contain}
 .skin span{font-size:.8em;min-height:1.5em}
 .skin[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold),0 6px 0 3px #a65d3a;background:linear-gradient(#77547f,#423262 72%)}
@@ -168,7 +167,7 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 }
 @media(max-height:520px) and (min-width:580px){
  #wardrobe{padding:10px 4vw}#closet{gap:12px;width:min(750px,100%)}
- #collection{grid-template-columns:38% 1fr;gap:14px}#looks{gap:12px}
+ #collection{grid-template-columns:min(38%,208px) 1fr;gap:14px}#looks{gap:12px}
  #fitting{display:flex}#portrait{min-height:124px;height:0}#details{width:100%;padding:7px 3px 10px}
  #wardrobe header h1,#outfit{font-size:22px}#cost{margin:3px 0;font-size:12px}#wear{min-height:30px;padding:5px;font-size:14px}
  .skin{gap:0;font-size:14px;padding-bottom:3px}.skin canvas{min-height:60px;height:0}
@@ -208,12 +207,12 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 @media(max-aspect-ratio:1/1){
  #launch{top:50%;left:50%}#launch button{font-size:clamp(12px,3.2vw,19px);padding:.8em 1em}
  #rack{flex-direction:column;gap:7px;width:max-content;max-width:96vw;padding:9px 11px;top:89%}
- #quick button{width:min(11vw,8vh);height:min(11vw,7.4vh)}
+ #quick button{width:min(10.1vw,8vh);height:min(11vw,7.4vh)}
  #rack #dress{flex-direction:row;width:100%;gap:12px;padding:.48em;font-size:clamp(14px,2vh,19px)}
  #dress small{font-size:.94em}
 }
 @media(max-height:540px){
- #quick button{height:10vh;width:min(10vw,12vh)}
+ #quick button{height:10vh;width:min(9vw,12vh)}
  #rack{top:89.8%;padding:5px 8px;gap:8px}
  #rack #dress{font-size:12px;padding:4px 8px}
  #launch button{font-size:13px;padding:.53em .98em}
@@ -253,11 +252,11 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
  #looks .skin canvas{height:clamp(58px,18vw,92px)}
  #looks .skin i{top:3px;right:3px}
  #looks .skin i svg{width:12px;height:12px}
- #quick{gap:clamp(3px,1.2vw,6px)}
+ #quick{gap:clamp(3px,1.1vw,6px)}
  #rack{padding-inline:7px}
 }
 @media(min-aspect-ratio:1/1) and (max-width:620px){
- #quick button{width:min(9vw,12vh)}
+ #quick button{width:min(9vw,12vh,calc((96vw - 134px)/8))}
  #rack #dress{min-width:7em;font-size:11px}
  #quick{gap:4px}
 }
@@ -577,10 +576,11 @@ const skins=[
  ['Маркус',12,'#9f8066','#534347','#d9b38a','#fff3de',null,null,'#d0d979',6],
  ['Ниндзя',18,'#484366','#272444','#8378a0','#b3a7dd','#fc295d','#982653','#54ffdc',4],
  ['Космос',25,'#9961e4','#58349d','#f4a3ff','#ffcafa','#63ecff','#3466cc','#83fffa',3],
- ['Макса',10,'#fffaf0','#252431','#fffef9','#fffaf0',null,null,'#abb65b',6]
+ ['Макса',10,'#fffaf0','#252431','#fffef9','#fffaf0',null,null,'#abb65b',6],
+ ['Ариша',8,'#9f9599','#706770','#cbbec0','#a3979a',null,null,'#f7a633',2]
 ];
 // Slot 3 used to be Pilot. Retain the ID and price for existing saves.
-const MARKUS=3, MAKSA=6;
+const MARKUS=3, MAKSA=6, ARISHA=7;
 // All locked outfits share one outline, including the large preview.
 // No costume-specific accessories, patterns or colours are drawn until purchase.
 function mysteryCat(x,y,s,t){
@@ -884,8 +884,140 @@ function drawMarkus(x,y,s,idle,t){
  for(let k=0;k<3;k++)for(let j=0;j<5;j++)pair(14+j*6,50+k*2+(k-1)*j,6,1,j<2?cream:milk);
  g.restore()
 }
+// Arisha curls her tail over her toes when seated. Only the posture changes
+// in motion; the feet use the same ground line and jump physics as Tommy.
+function drawArisha(x,y,s,idle,t){
+ const [,,fur,shade,rim,chest,,,amber]=skins[ARISHA];
+ const ink='#241f2d',deep='#534b54',mid='#877c81',velvet='#b2a5a5',sun='#e2cfbe',b=rect;
+ const running=!idle&&cat.ground,up=!idle&&!running&&cat.v<0,phase=t*16;
+ const breath=idle?round(1.4*sin(t*2.4)):running?round(2-2*cos(phase*2)):0;
+ g.save();g.translate(round(x),round(y));g.scale(s/4,s/4);
+ // Nested ellipses in integer scanlines keep the short coat soft at small sizes.
+ function oval(u,v,w,h,c){
+   for(let j=-h;j<=h;j++){
+     const r=round(w*Math.sqrt(1-(j/h)**2));
+     b(u-r,v+j,2*r+1,1,c)
+   }
+ }
+ function paw(u,v,near){
+   b(u-9,v-9,17,9,ink);b(u-11,v-7,22,6,ink);
+   b(u-8,v-7,16,5,near?fur:shade);b(u-6,v-9,11,4,near?velvet:mid);
+   b(u-3,v-5,2,3,deep);b(u+3,v-5,2,3,deep)
+ }
+ if(idle){
+   oval(6,-35,39,33,ink);oval(6,-36,36,30,shade);
+   oval(7,-40,34,25,fur);oval(12,-44,27,19,velvet);
+   oval(16,-35,24,22,mid);oval(16,-38,23,19,fur);
+   for(let j=0;j<3;j++){
+     b(15+j*5,-44+j*6,6,2,mid);b(20+j*5,-43+j*6,3,2,mid)
+   }
+   for(const u of [-32,-11]){
+     b(u-9,-37,18,24,deep);b(u-7,-35,14,22,mid);
+     b(u-7,-34,9,19,fur);b(u-6,-29,3,12,velvet);
+     paw(u,-9,true)
+   }
+   // Dense neck fur with short, curved folds below the chin.
+   oval(-16,-49-breath,31,23,deep);oval(-17,-49-breath,29,21,chest);
+   for(let j=0;j<3;j++){
+     const width=20-j*4;
+     for(let u=-width;u<=width;u+=3){
+       const v=-42+6*j-round(4*u*u/(width*width))-breath;
+       b(u-18,v,3,2,mid);b(u-18,v+2,3,1,velvet)
+     }
+   }
+   // The tail comes around from the right and the free end gives a little flick.
+   const flick=round(4*sin(t*2.1));
+   for(let pass=0;pass<3;pass++)for(let j=0;j<=59;j++){
+     const a=j/59,u=round(40*cos(PI*a))-5;
+     const v=-9-round(15*max(0,1-a*3)**2+(13+flick)*max(0,3*a-2)**2);
+     const r=8-(j>52?1:0);
+     if(!pass)disc(u,v,r,ink);
+     else if(pass===1)disc(u,v,r-2,deep);
+     else{
+       b(u-3,v-4,7,5,shade);
+       if(j>6&&j<55)b(u-2,v-4,5,1,mid)
+     }
+   }
+ }else{
+   for(let pass=0;pass<2;pass++)for(let j=0;j<=45;j++){
+     const a=j/45,u=-28-j,v=-27-round(a*(up?28:running?13:4)+7*sin(4*a-phase*.45));
+     if(!pass)b(u-4,v-8,9,17,ink);
+     else{b(u-2,v-5,5,11,shade);b(u-2,v-5,5,4,mid)}
+   }
+   for(const side of [-1,1])for(const dir of [-1,1]){
+     const step=phase+(side<0?PI:0)+dir*.7,hip=dir>0?15:-23;
+     const dx=running?round(13*sin(step)):dir*(up?14:8)+side*4;
+     const lift=running?round(9*max(0,cos(step))):up?4:1;
+     for(let k=0;k<2;k++)for(let j=0;j<=18;j++){
+       const u=hip+round(dx*j/18),v=j-28-lift;
+       if(!k)b(u-9,v,18,8,ink);else b(u-6,v,12,5,side>0?fur:shade)
+     }
+     paw(hip+dx,-lift,side>0)
+   }
+   oval(-5,-34-breath,38,20,ink);oval(-5,-34-breath,35,17,shade);
+   oval(-5,-38-breath,34,13,fur);oval(-8,-44-breath,23,6,velvet);
+   oval(15,-33-breath,15,15,chest)
+ }
+ // Wide-set ears, a very round face and copper eyes with narrow pupils.
+ g.translate(idle?-17:14,(idle?-109:-95)-breath);
+ const blink=t%5.8,closed=blink>5.52||(idle&&blink>3.42&&blink<3.73);
+ const gaze=idle?round(1.7*sin(t*1.6)):2;
+ const pair=(u,v,w,h,c)=>{b(u,v,w,h,c);b(-u-w+1,v,w,h,c)};
+ for(const side of [-1,1])for(let j=0;j<27;j++){
+   const flick=idle&&side<0&&blink>3.2&&blink<3.95?round(6*sin((blink-3.2)*4.18)*(1-j/27)):0;
+   const outer=33+min(j,3)-floor(j/7)+flick,w=6+min(20,j);
+   const ear=(i,n,c)=>b(side===1?outer-i-n+1:i-outer,j,n,1,c);
+   ear(0,w,ink);
+   if(j>2)ear(2,w-5,rim);
+   if(j>4)ear(4,w-8,shade);
+   if(j>6)ear(5,w-10,'#8c666e');
+   if(j>10)ear(7,w-14,'#bd8d88');
+   if(j>13&&j%5<2)ear(4,5,velvet)
+ }
+ oval(0,37,39,30,ink);oval(0,37,36,27,shade);
+ oval(-1,34,35,24,fur);oval(-3,27,30,17,velvet);
+ oval(0,34,31,19,fur);
+ pair(12,13,7,2,rim);pair(5,11,7,2,rim);b(-4,10,9,2,rim);
+ // Subtle forehead shadows and plush, rounded cheeks; no white patches.
+ for(let j=0;j<11;j++){
+   pair(8-floor(j/3),14+j,3,1,mid);
+   if(j<7)b(-1,14+j,3,1,mid)
+ }
+ for(const side of [-1,1]){
+   oval(side*23,45,11,10,velvet);
+   oval(side*22,43,12,10,fur)
+ }
+ b(-14,59,29,3,mid);b(-8,61,17,2,velvet);
+ const lookUp=idle&&sin(t*1.6)>.32?-2:0;
+ for(const u of [-16,16]){
+   b(u-6,25,12,2,rim);b(u-9,27,18,3,mid);
+   if(closed){
+     b(u-9,34,18,2,ink);b(u-6,36,12,2,ink);b(u-5,38,10,2,velvet);continue
+   }
+   oval(u,35,11,10,deep);oval(u,34,10,9,ink);
+   oval(u,35,8,8,'#a45126');oval(u,36,8,7,amber);
+   b(u-6,38,13,3,'#ffd360');b(u-4,41,9,2,'#ffec9a');
+   const pupil=u+gaze;
+   b(pupil-2,28+lookUp,5,13,ink);b(pupil-3,31+lookUp,7,7,ink);
+   b(pupil-4,29+lookUp,4,4,'#fffbee');b(pupil+3,37,2,2,'#ffe8bf')
+ }
+ pair(2,38,2,6,velvet);
+ for(const u of [-8,8]){
+   oval(u,51,11,7,mid);oval(u,50,10,7,velvet);
+   b(u-5,46,8,2,rim)
+ }
+ b(-6,44,13,4,ink);b(-4,48,9,2,ink);b(-2,50,5,1,ink);
+ b(-4,44,9,2,'#68555e');b(-3,44,4,1,rim);
+ b(-1,50,3,4,ink);pair(2,54,4,2,ink);pair(6,53,3,2,ink);
+ for(const [u,v] of [[12,50],[15,52],[11,53]])pair(u,v,2,1,shade);
+ for(let k=0;k<3;k++)for(let j=0;j<5;j++){
+   pair(17+j*6,49+k*3+j*(k-1),6,1,j<2?rim:sun)
+ }
+ g.restore()
+}
 function drawCat(x,y,s,idle=false,id=worn,t=clock){
  if(!owned.includes(id))return mysteryCat(x,y,s,t);
+ if(id===ARISHA)return drawArisha(x,y,s,idle,t);
  if(id===MARKUS)return drawMarkus(x,y,s,idle,t);
  if(id===MAKSA)return drawMaksa(x,y,s,idle,t);
  const [,,fur,shade,light,bib,silk,fold,eye]=skins[id],ink=id===0?'#1a191f':'#191431',pink='#ff91a5',sun='#ffd559',milk='#fffef0';
@@ -1301,7 +1433,7 @@ function saveOutfits(){
  try{localStorage.setItem(storageKey,JSON.stringify({food,owned,worn}));closetSaved=true}catch{closetSaved=false}
 }
 const outfitName=i=>skins[i][0];
-const outfitObject=i=>i===MARKUS?'Маркуса':i===MAKSA?'Максу':'скин «'+outfitName(i)+'»';
+const outfitObject=i=>i===MARKUS?'Маркуса':i===MAKSA?'Максу':i===ARISHA?'Аришу':'скин «'+outfitName(i)+'»';
 function previewSkin(i){
  showing=i;const name=outfitName(i),price=skins[i][1],have=owned.includes(i),on=i===worn,missing=price-food;
  backdrop=scene(have?skins[i][9]:1,144,96,94,true);
@@ -1445,7 +1577,7 @@ function ui(){
    $('controls').append(act);
    let name=stage?stages[stage].name:'Бесконечный бег';
    $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень 0'+stage:'∞';
-   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(worn===MARKUS?'Маркус дома!':worn===MAKSA?'Макса дома!':'Томми дома!'):'Уровень пройден'):'Забег окончен';
+   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(worn===ARISHA?'Ариша дома!':worn===MARKUS?'Маркус дома!':worn===MAKSA?'Макса дома!':'Томми дома!'):'Уровень пройден'):'Забег окончен';
    $('summaryText').textContent=ready?stages[stage].intro:paused?name+' · '+floor(dist/10)+' м':(record?'Новый рекорд!  ':'')+floor(dist/10)+' м  ·  Рыбок '+eaten+(stage?' из '+collected:'  ·  Рекорд '+best+' м');
    $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'Темп '+(tier+1)+'/5 · Корм для скинов · 10 рыбок для щита'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
    if(!stage&&!paused)$('note').innerHTML='<span class="aqua">'+rareIcon+'+'+catchCount+' за забег · Корм в запасе '+food+'</span>'+(!closetSaved?' · До закрытия вкладки':'');
@@ -1600,7 +1732,7 @@ function jump(){
 function hit(fall,gate=false){
  const safe=bubble;
  if(protection<=0||gate){
-   if(bubble){bubble=false;charge=0;say(worn===MARKUS?'Щит спас Маркуса!':worn===MAKSA?'Щит спас Максу!':'Щит спас Томми!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
+   if(bubble){bubble=false;charge=0;say(worn===ARISHA?'Щит спас Аришу!':worn===MARKUS?'Щит спас Маркуса!':worn===MAKSA?'Щит спас Максу!':'Щит спас Томми!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
    flash=.18;beep(safe?840:200,safe?360:40,.3,safe?'sine':'sawtooth',.06);burst(0,cat.y-11,safe?'#72ffff':'#ff9361',16)
  }
  if(hearts<=0){
@@ -1703,7 +1835,7 @@ document.addEventListener('keydown',e=>{
    if(['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(keyCode)){
      e.preventDefault();
      const vertical=keyCode==='ArrowUp'||keyCode==='ArrowDown';
-     const next=vertical?[4,5,6,6,0,1,2][showing]:(showing+(keyCode==='ArrowRight'?1:-1)+skins.length)%skins.length;
+     const next=vertical?(showing+4)%skins.length:(showing+(keyCode==='ArrowRight'?1:-1)+skins.length)%skins.length;
      previewSkin(next);
      $('looks').children[showing].focus({preventScroll:true})
    }
