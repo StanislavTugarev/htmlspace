@@ -132,8 +132,9 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 #wear{background:var(--gold);color:#201532;box-shadow:inset 0 3px #fff098,inset 0 -4px #ee8a43,0 4px 0 #10102d;margin:auto;width:min(234px,95%);padding:10px;font-size:18px;min-height:46px}
 #wear:disabled{background:#38385f;color:#d2d3ef;box-shadow:inset 0 0 0 2px #565887,0 4px 0 #14112c}
 #wear.on{background:#204258;color:var(--mint);box-shadow:inset 0 0 0 2px #327878,0 4px #14112c}
-#looks{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,1.6vw,20px)}
-.skin{position:relative;padding:0 0 10px;display:flex;flex-direction:column;gap:4px;font-size:clamp(15px,1.6vw,20px);background:linear-gradient(#484683,#26244e 68%)}
+#looks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(12px,1.6vw,20px)}
+.skin:nth-child(5){grid-column:2/span 2}
+.skin{grid-column:span 2;min-width:0;position:relative;padding:0 0 10px;display:flex;flex-direction:column;gap:4px;font-size:clamp(15px,1.6vw,20px);background:linear-gradient(#484683,#26244e 68%)}
 .skin canvas{width:100%;height:0;flex:auto;min-height:84px;object-fit:contain}
 .skin span{font-size:.8em;min-height:1.5em}
 .skin[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold),0 6px 0 3px #a65d3a;background:linear-gradient(#77547f,#423262 72%)}
@@ -199,7 +200,7 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 @media(max-aspect-ratio:1/1){
  #launch{top:50%;left:50%}#launch button{font-size:clamp(12px,3.2vw,19px);padding:.8em 1em}
  #rack{flex-direction:column;gap:7px;width:max-content;max-width:96vw;padding:9px 11px;top:89%}
- #quick button{width:min(13vw,8vh);height:min(12vw,7.4vh)}
+ #quick button{width:min(11vw,8vh);height:min(11vw,7.4vh)}
  #rack #dress{flex-direction:row;width:100%;gap:12px;padding:.48em;font-size:clamp(14px,2vh,19px)}
  #dress small{font-size:.94em}
 }
@@ -236,6 +237,23 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 #bar.holiday #stats{background:#0c123dc7;box-shadow:0 0 0 2px #8cbded60;padding:4px 9px}
 @media(max-width:370px){#bar.holiday #stats{padding:4px}}
 </style>
+<style>
+#looks .skin b{white-space:nowrap}
+@media(max-width:520px){
+ #looks{gap:12px 9px}
+ #looks .skin{font-size:clamp(11px,3.3vw,15px)}
+ #looks .skin canvas{height:clamp(58px,18vw,92px)}
+ #looks .skin i{top:3px;right:3px}
+ #looks .skin i svg{width:12px;height:12px}
+ #quick{gap:clamp(3px,1.2vw,6px)}
+ #rack{padding-inline:7px}
+}
+@media(min-aspect-ratio:1/1) and (max-width:620px){
+ #quick button{width:min(9vw,12vh)}
+ #rack #dress{min-width:7em;font-size:11px}
+ #quick{gap:4px}
+}
+</style>
 </head>
 <body>
 <main>
@@ -250,7 +268,7 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 <div id="meter" hidden><div id="fill"></div></div>
 <div id="homeActions">
  <div id="launch"><button id="action"></button><button id="runNow" class="secondary"><span>∞</span> Бесконечный бег</button></div>
- <div id="rack" role="group" aria-label="Скины Томми">
+ <div id="rack" role="group" aria-label="Персонажи">
   <div id="quick"></div><button id="dress" class="secondary"></button>
  </div>
 </div>
@@ -262,9 +280,9 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 <footer><small>Звёзды за финиш, все три жизни и сбор 70% рыбок</small><button id="endless"><span>∞</span> Бесконечный бег</button></footer>
 </div>
 </section>
-<section id="wardrobe" hidden aria-label="Скины Томми">
+<section id="wardrobe" hidden aria-label="Персонажи">
  <div id="closet">
-  <header><button id="back" class="ico" aria-label="Назад"></button><h1>Скины Томми</h1><span id="wallet" class="aqua"></span></header>
+  <header><button id="back" class="ico" aria-label="Назад"></button><h1>Персонажи</h1><span id="wallet" class="aqua"></span></header>
   <div id="collection">
    <section id="fitting">
     <canvas id="portrait" width="1152" height="768" aria-label="Примерка"></canvas>
@@ -550,8 +568,10 @@ const skins=[
  ['Корсар',7,'#ff9d49','#b34c2f','#ffd27a','#fff1cb','#ff354d','#a12440','#ffda59',2],
  ['Пилот',12,'#e2efff','#93a5cb','#ffffff','#fffaff','#fa802f','#b24436','#48dffc',6],
  ['Ниндзя',18,'#484366','#272444','#8378a0','#b3a7dd','#fc295d','#982653','#54ffdc',4],
- ['Космос',25,'#9961e4','#58349d','#f4a3ff','#ffcafa','#63ecff','#3466cc','#83fffa',3]
+ ['Космос',25,'#9961e4','#58349d','#f4a3ff','#ffcafa','#63ecff','#3466cc','#83fffa',3],
+ ['Макса',10,'#fffaf0','#252431','#fffef9','#fffaf0',null,null,'#abb65b',6]
 ];
+const MAKSA=6;
 // All locked outfits share one outline, including the large preview.
 // No costume-specific accessories, patterns or colours are drawn until purchase.
 function mysteryCat(x,y,s,t){
@@ -584,8 +604,133 @@ function mysteryCat(x,y,s,t){
  mark.forEach((row,j)=>{for(let i=0;i<5;i++)if(row[i]==='1')rect(i*2-5,j*2-17,2,2,'#ffe293')});
  g.restore()
 }
+// Maksa's coat follows the photos: dark saddle and tail, a high white blaze
+// between dark ears, white chest and legs. Draw in the same world units as Tommy.
+function drawMaksa(x,y,s,idle,t){
+ const ink='#151322',black='#252431',glint='#42414e',ivory='#fffaf0',white='#fffef9',
+       cool='#dbd6da',shadow='#aaa6b4',nose='#f7a6a8',rose='#b76f80',b=rect;
+ const run=cat.ground&&!idle,phase=t*16,bob=idle?round(2*sin(t*2.9)):run?round(2*(1-cos(phase*2))):0;
+ g.save();g.translate(round(x),round(y));g.scale(s/4,s/4);
+ // The tip turns back towards her body when seated, and lifts on takeoff.
+ const tail=[];
+ for(let i=0;i<=44;i++){
+   const a=i/44;
+   if(idle){
+     const q=a*2.12;
+     tail.push([-30-round(sin(q)*42),-11-round(15*(1-cos(q))+a*a*(6+5*sin(3*t)))])
+   }else tail.push([-30-i,-23-round(a*16+5*sin(i*.15-t*8)+a*(run?0:cat.v<0?9:-6))])
+ }
+ for(let pass=0;pass<2;pass++)for(const [u,v] of tail){
+   if(!pass)disc(u,v,7,ink);
+   else{b(u-4,v-4,9,9,black);b(u-3,v-4,6,1,glint)}
+ }
+ // Rounded contours are defined by the left and right edges of each scanline.
+ function slice(l,r,v,c){
+   b(l,v,r-l,1,ink);b(l+3,v,r-l-6,1,c)
+ }
+ if(idle){
+   for(let j=0;j<53;j++){
+     const v=j-58,l=max(-41,-14-round(j*.82))+max(0,j-43),r=28-max(0,j-42);
+     slice(l,r,v,j<14||j>45?cool:ivory);
+     const end=-5+round(4*sin(j*.18))-max(0,j-36);
+     if(j<47&&end>l+3){
+       b(l+3,v,end-l-3,1,j<39?black:ink);
+       b(l+3,v,2,1,glint)
+     }
+   }
+   b(-34,-8,34,7,ink);b(-35,-10,24,5,cool);b(-30,-8,18,4,ivory);
+   b(-34,-20,17,2,glint);b(-31,-22,12,2,glint);
+   for(const u of [-13,9]){
+     b(u,-26,3,22,shadow);b(u+3,-30,13,22,ivory);
+     b(u+4,-24,4,12,white);b(u+12,-23,3,13,cool);
+     b(u-1,-11,20,11,ink);b(u-3,-8,24,6,ink);
+     b(u,-8,18,5,ivory);b(u+3,-12,12,6,white);
+     for(const dx of [5,11])b(u+dx,-6,2,3,'#d4c2c1')
+   }
+ }else{
+   for(const side of [-1,1])for(const dir of [-1,1]){
+     const step=phase+(side<0?PI:0)+dir*.7;
+     const reach=run?round(sin(step)*13):dir*(cat.v<0?14:7)+side*4;
+     const lift=run?round(max(0,cos(step))*9):cat.v<0?4:1;
+     const hip=dir>0?13:-26;
+     for(let k=0;k<2;k++)for(let j=0;j<17;j++){
+       const u=hip+round(reach*j/17),v=j-25-lift;
+       if(!k)b(u-3,v,16,8,ink);else b(u,v,10,5,side===1?ivory:shadow)
+     }
+     b(hip+reach-3,-10-lift,21,10,ink);b(hip+reach,-8-lift,15,5,side===1?white:cool)
+   }
+   for(let j=0;j<32;j++){
+     const l=-39+max(0,8-j)+max(0,j-24),r=29-max(0,j-26);
+     slice(l,r,j-49-bob,j<23?ivory:cool);
+     if(j<24){
+       const end=7-floor(j*.45)+round(3*sin(j*.28));
+       b(l+3,j-49-bob,end-l-3,1,j<3?glint:black)
+     }
+   }
+   b(-31,-19-bob,55,3,ink)
+ }
+ // A higher white chest blends into the chin.
+ const headY=(idle?-52:-38)-bob;
+ b(-8,headY-4,33,15,cool);b(-6,headY+8,26,6,ivory);b(1,headY+9,13,8,white);
+ g.translate(idle?-29:-18,headY-50);
+ const twitch=idle&&t%4.7>4.43;
+ for(let j=0;j<24;j++){
+   const k=5+floor(j*.97);
+   for(let side=0;side<=1;side++){
+     const z=3+floor(j/9)+(side&&twitch?round((24-j)*.19):0);
+     const ear=(a,w,c)=>b(side?64-z-a-w:z+a,j,w,1,c);
+     ear(0,k,ink);
+     if(j>=3)ear(2,k-5,side?black:glint);
+     if(j>=6)ear(4,k-9,side?'#835963':'#bc8381');
+     if(j>=12)ear(6,k-13,side?'#cf9296':'#efb2a5');
+     if(j<8&&!side)ear(0,2,cool)
+   }
+ }
+ for(let j=0;j<40;j++){
+   const v=14+j,r=min(32,18+j*3,round(33-max(0,j-25)**1.35*.78));
+   if(r<=4)continue;
+   const l=32-r,h=32+r;
+   slice(l,h,v,j<30?ivory:cool);
+   // Black cap with a slightly off-centre point of white between the ears.
+   if(j<20){
+      const span=max(0,round((j-2)*1.48)+(j%4===2?2:0));
+      const a=34-span,d=34+span;
+      b(l,v,max(0,a-l),1,black);b(d,v,max(0,h-d),1,black);
+      b(l,v,2,1,ink);b(h-2,v,2,1,ink);
+      if(j<4)b(32-r+2,v,r*2-4,1,j<2?ink:glint)
+   }
+   if(j>24&&j<36)b(11+max(0,j-30),v,44-2*max(0,j-30),1,white)
+ }
+ b(24,51,16,2,ink);b(20,49,25,2,cool);
+ b(15,18,5,2,glint);b(20,16,7,2,glint);b(47,19,4,2,glint);
+ const blink=t%4.1,look=idle&&sin(t*1.6)<-.65?-2:0;
+ for(let u of [12,41]){
+   b(u-1,25,17,5,ivory);b(u+3,23,10,3,ivory);
+   if(blink<.16){
+     b(u,32,15,2,ink);b(u+3,30,9,2,ink);continue
+   }
+   b(u+2,27,12,14,ink);b(u,29,16,10,ink);b(u+4,26,8,1,ink);
+   b(u+2,30,12,8,'#7f813d');b(u+4,37,8,3,'#c5cb72');
+   b(u+2,34,12,4,'#abb65b');b(u+4,39,7,1,'#e3da83');
+   b(u+5+look,28,8,10,ink);b(u+4+look,30,10,6,ink);
+   b(u+3,29,4,4,white);b(u+11,35,2,2,white);
+   b(u+3,41,10,1,'#d0afb0')
+ }
+ b(31,39,8,3,rose);b(32,39,6,2,nose);b(33,39,2,1,'#ffe0d3');
+ b(33,42,4,1,rose);b(34,43,2,2,ink);
+ b(29,45,5,1,ink);b(36,45,5,1,ink);b(28,44,2,1,ink);b(40,44,2,1,ink);
+ for(const [u,v] of [[24,43],[21,44],[45,43],[48,44]])b(u,v,1,1,shadow);
+ for(let k=0;k<3;k++)for(let j=0;j<4;j++){
+   const v=41+3*k+j*(k-1);
+   b(14-j*7,v,7,1,white);b(52+j*6,v,6,1,white);
+   if(j>1){b(14-j*7,v+1,7,1,shadow);b(52+j*6,v+1,6,1,shadow)}
+ }
+ g.restore()
+}
+
 function drawCat(x,y,s,idle=false,id=worn,t=clock){
  if(!owned.includes(id))return mysteryCat(x,y,s,t);
+ if(id===MAKSA)return drawMaksa(x,y,s,idle,t);
  const [,,fur,shade,light,bib,silk,fold,eye]=skins[id],ink=id===0?'#1a191f':'#191431',pink='#ff91a5',sun='#ffd559',milk='#fffef0';
  const walk=cat.ground&&!idle,rise=walk?round(1.4*(1-cos(t*32))):0;
  g.save();g.translate(round(x),round(y));g.scale(s/2,s/2);
@@ -1014,17 +1159,17 @@ function previewSkin(i){
  $('outfit').textContent=name;
  $('cost').innerHTML=have?'Открыто '+owned.length+' из '+skins.length:missing>0?'Не хватает '+rareIcon+missing:'Хватает на этот скин';
  wear.disabled=have?on:missing>0;wear.className=on?'on':'';
- wear.innerHTML=on?'✓ Надет':have?'Надеть':'Купить за '+rareIcon+price;
- wear.setAttribute('aria-label',on?'Уже надет':have?'Надеть '+name:'Купить и надеть '+name+' за '+price+' ед. корма');
- $('saving').textContent=closetSaved?'Скины действуют во всех режимах.':'Сохранение недоступно. Скины останутся до закрытия вкладки.';
+ wear.innerHTML=on?'✓ Выбрано':have?'Выбрать':'Купить за '+rareIcon+price;
+ wear.setAttribute('aria-label',on?'Уже выбрано':have?'Выбрать '+(i===MAKSA?'Максу':name):'Купить и выбрать '+name+' за '+price+' ед. корма');
+ $('saving').textContent=closetSaved?'Играть за выбранного персонажа можно во всех режимах.':'Сохранение недоступно. Скины останутся до закрытия вкладки.';
  $('looks').replaceChildren();
  skins.forEach(([,cost],index)=>{
     const label=outfitName(index);
     let tile=document.createElement('button'),pic=document.createElement('canvas'),unlocked=owned.includes(index);
     pic.width=168;pic.height=140;g=pic.getContext('2d');drawCat(96,130,4,true,index,1);g=ctx;
     tile.className='skin';tile.setAttribute('aria-pressed',String(index===showing));
-    tile.setAttribute('aria-label',label+(index===worn?', надет':unlocked?', открыт':', цена '+cost));
-    tile.append(pic);tile.insertAdjacentHTML('beforeend','<b>'+label+'</b><span>'+(index===worn?'✓ Надет':unlocked?'Открыт':rareIcon+cost)+'</span>'+(unlocked?'':'<i>'+lock+'</i>'));
+    tile.setAttribute('aria-label',label+(index===worn?', выбрано':unlocked?', открыт':', цена '+cost));
+    tile.append(pic);tile.insertAdjacentHTML('beforeend','<b>'+label+'</b><span>'+(index===worn?'✓ Выбрано':unlocked?'Открыт':rareIcon+cost)+'</span>'+(unlocked?'':'<i>'+lock+'</i>'));
     tile.onclick=()=>{previewSkin(index);$('looks').children[index].focus({preventScroll:true})};
     $('looks').append(tile)
  });
@@ -1080,11 +1225,11 @@ function quickPanel(){
      tile.unlocked=have
    }
    marker.hidden=have;
-   btn.setAttribute('aria-label',have?'Примерить '+outfitName(i)+(i===worn?', надет':', открыт'):outfitName(i)+', закрыт, корм × '+skins[i][1]);
+   btn.setAttribute('aria-label',have?'Показать '+(i===MAKSA?'Максу':outfitName(i))+(i===worn?', выбрано':', открыт'):outfitName(i)+', закрыт, корм × '+skins[i][1]);
    btn.setAttribute('aria-pressed',String(i===showing))
  });
  const name=outfitName(showing),price=skins[showing][1],have=owned.includes(showing);
- $('dress').innerHTML='<span>'+name+'</span><small>'+(showing===worn?'Все скины ›':have?'Надеть':'Открыть '+rareIcon+price+' ›')+'</small>'
+ $('dress').innerHTML='<span>'+name+'</span><small>'+(showing===worn?'Все скины ›':have?'Выбрать':'Открыть '+rareIcon+price+' ›')+'</small>'
 }
 $('dress').onclick=()=>{
  if(showing!==worn&&owned.includes(showing)){
@@ -1147,7 +1292,7 @@ function ui(){
    $('controls').append(act);
    let name=stage?stages[stage].name:'Бесконечный бег';
    $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень 0'+stage:'∞';
-   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?'Томми дома!':'Уровень пройден'):'Забег окончен';
+   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(worn===MAKSA?'Макса дома!':'Томми дома!'):'Уровень пройден'):'Забег окончен';
    $('summaryText').textContent=ready?stages[stage].intro:paused?name+' · '+floor(dist/10)+' м':(record?'Новый рекорд!  ':'')+floor(dist/10)+' м  ·  Рыбок '+eaten+(stage?' из '+collected:'  ·  Рекорд '+best+' м');
    $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'Темп '+(tier+1)+'/5 · Корм для скинов · 10 рыбок для щита'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
    if(!stage&&!paused)$('note').innerHTML='<span class="aqua">'+rareIcon+'+'+catchCount+' за забег · Корм в запасе '+food+'</span>'+(!closetSaved?' · До закрытия вкладки':'');
@@ -1302,7 +1447,7 @@ function jump(){
 function hit(fall,gate=false){
  const safe=bubble;
  if(protection<=0||gate){
-   if(bubble){bubble=false;charge=0;say('Щит спас Томми!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
+   if(bubble){bubble=false;charge=0;say(worn===MAKSA?'Щит спас Максу!':'Щит спас Томми!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
    flash=.18;beep(safe?840:200,safe?360:40,.3,safe?'sine':'sawtooth',.06);burst(0,cat.y-11,safe?'#72ffff':'#ff9361',16)
  }
  if(hearts<=0){
@@ -1404,7 +1549,9 @@ document.addEventListener('keydown',e=>{
    if(keyCode==='Escape')leave();
    if(['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(keyCode)){
      e.preventDefault();
-     previewSkin((showing+({ArrowRight:1,ArrowLeft:-1,ArrowDown:3,ArrowUp:-3})[keyCode]+skins.length)%skins.length);
+     const vertical=keyCode==='ArrowUp'||keyCode==='ArrowDown';
+     const next=vertical?[4,5,6,6,0,1,2][showing]:(showing+(keyCode==='ArrowRight'?1:-1)+skins.length)%skins.length;
+     previewSkin(next);
      $('looks').children[showing].focus({preventScroll:true})
    }
    return
