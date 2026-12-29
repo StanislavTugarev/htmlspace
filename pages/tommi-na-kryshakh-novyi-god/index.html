@@ -188,6 +188,14 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 #quick{gap:clamp(6px,.68vw,10px)}
 #quick button{position:relative;height:clamp(38px,9vh,84px);width:clamp(44px,min(7.5vw,10vh),92px);padding:1px;background:linear-gradient(#474572,#302b58);box-shadow:inset 0 0 0 2px #68649b}
 #quick canvas{object-fit:contain}
+#quick b{display:none}
+@media(min-width:780px) and (min-height:600px){
+ #quick button{flex-direction:column;padding:3px 2px 4px;gap:1px}
+ #quick canvas{height:0;min-height:0;flex:1}
+ #quick b{display:block;line-height:1.1;font-size:clamp(11px,min(1.32vw,1.8vh),15px);color:#fff7eb}
+ #quick button[aria-pressed=true] b{color:var(--gold)}
+ #quick button i{top:2px;bottom:auto;right:2px}
+}
 #quick i{position:absolute;right:1px;bottom:1px;line-height:0;padding:2px;background:#101128b0}
 #quick i svg{width:clamp(9px,1.5vh,14px);height:auto;color:#f6f1ff}
 #quick button[aria-pressed=true]{background:linear-gradient(#995b63,#503150);box-shadow:inset 0 0 0 3px #ffce62}
@@ -566,12 +574,13 @@ const skins=[
  ['Томми',0,'#636466','#424345','#858688','#6d6e70','#ff4458','#ae2545','#edbd62',1],
  ['Росток',3,'#fff0cf','#dc904a','#fffff0','#fffdf3','#93de48','#258558','#5fe6a6',5],
  ['Корсар',7,'#ff9d49','#b34c2f','#ffd27a','#fff1cb','#ff354d','#a12440','#ffda59',2],
- ['Пилот',12,'#e2efff','#93a5cb','#ffffff','#fffaff','#fa802f','#b24436','#48dffc',6],
+ ['Маркус',12,'#9f8066','#534347','#d9b38a','#fff3de',null,null,'#d0d979',6],
  ['Ниндзя',18,'#484366','#272444','#8378a0','#b3a7dd','#fc295d','#982653','#54ffdc',4],
  ['Космос',25,'#9961e4','#58349d','#f4a3ff','#ffcafa','#63ecff','#3466cc','#83fffa',3],
  ['Макса',10,'#fffaf0','#252431','#fffef9','#fffaf0',null,null,'#abb65b',6]
 ];
-const MAKSA=6;
+// Slot 3 used to be Pilot. Retain the ID and price for existing saves.
+const MARKUS=3, MAKSA=6;
 // All locked outfits share one outline, including the large preview.
 // No costume-specific accessories, patterns or colours are drawn until purchase.
 function mysteryCat(x,y,s,t){
@@ -728,8 +737,156 @@ function drawMaksa(x,y,s,idle,t){
  g.restore()
 }
 
+// Markus has a long tabby coat. Position the paws in the same world space
+// as the other runners, regardless of the extra length of his fur and tail.
+function drawMarkus(x,y,s,idle,t){
+ const [,,fur,dark,light,white,,,iris]=skins[MARKUS];
+ const ink='#201b29',stripe='#3d3336',root='#67504a',warm='#bd916b',cream='#f1d9b4',
+       frost='#ded6d4',milk='#fffdf3',b=rect;
+ const run=!idle&&cat.ground,phase=t*16,up=!idle&&!run&&cat.v<0;
+ const bounce=idle?round(1.5*sin(t*2.6)):run?round(2-2*cos(2*phase)):0;
+ g.save();g.translate(round(x),round(y));g.scale(s/4,s/4);
+ // Long ringed plume. The tip lags behind the base on each stride.
+ for(let k=0;k<2;k++)for(let j=0;j<=50;j++){
+   const a=j/50,u=-26-j,v=idle?-11-round(a*a*(18+6*sin(t*2.7-a))):
+     -23-round(a*(up?28:run?17:9)+4*sin(phase*.5-4*a));
+   const r=round(6+5*sin(a*2.55))-max(0,j-45)+(j%9<3?1:0);
+   if(!k){b(u-3,v-r-2,6,2*r+5,ink);continue}
+   const ring=j>42||(j+2)%16<7;
+   b(u-1,v-r,2,2*r+1,ring?stripe:dark);
+   b(u-1,v-r,2,r+4,ring?dark:fur);
+   b(u-1,v-r,2,3,ring?root:light);
+   if(j%8===0)b(u-3,v-r+3,4,2,ring?dark:warm)
+ }
+ function sock(u,v,back){
+   b(u-9,v-10,18,10,ink);b(u-11,v-7,22,6,ink);
+   b(u-8,v-7,16,5,back?frost:white);b(u-6,v-10,11,4,back?cream:milk);
+   b(u-3,v-5,2,3,'#c9b8ae');b(u+3,v-5,2,3,'#c9b8ae')
+ }
+ if(idle){
+   for(let j=0;j<58;j++){
+     const l=max(-46,-13-round(j*.92))+max(0,j-44),r=30-max(0,j-48),v=j-61;
+     b(l,v,r-l,1,ink); b(l+3,v,r-l-6,1,j>48?dark:fur);
+     b(l+3,v,3,1,light);
+     // Curving dark bands down the flank, with a lighter centre.
+     const w=max(0,-8-l),d=round(6*sin((j-18)*.23));
+     if(w>10&&j<50){
+       b(l+5,v,min(w-5,9+floor(j/8)),1,stripe);
+       if(j>18)b(l+6,v,min(w-7,6+floor(d*.65)),1,warm);
+       if(j>24){
+         const band=-19+d;
+         b(band,v,6,1,stripe);
+         if(j<40)b(band+6,v,3,1,light)
+       }
+     }
+   }
+   b(-39,-15,25,8,dark);b(-37,-17,21,4,fur);b(-34,-18,12,2,light);
+   sock(-27,0,true);
+   for(const u of [-6,19]){
+     b(u-10,-30,20,24,ink); b(u-7,-31,14,23,fur);b(u-6,-29,3,20,light);
+     for(const j of [-25,-17]){b(u-7,j,14,4,stripe);b(u-3,j+3,9,2,dark)}
+     sock(u,0,false)
+   }
+ }else{
+   for(const side of [-1,1])for(const dir of [-1,1]){
+     const step=phase+(side<0?PI:0)+dir*.68,hip=dir>0?18:-24;
+     const reach=run?round(14*sin(step)):dir*(up?15:9)+side*4;
+     const lift=run?round(max(0,cos(step))*9):up?4:1;
+     for(let k=0;k<2;k++)for(let j=0;j<=17;j++){
+       const u=hip+round(reach*j/17),v=j-27-lift;
+       if(!k)b(u-9,v,18,7,ink);
+       else b(u-6,v,12,4,j%9<4?stripe:side<0?dark:fur)
+     }
+     sock(hip+reach,-lift,side<0)
+   }
+   for(let j=0;j<35;j++){
+     const v=j-51-bounce,l=-42+max(0,9-j)+max(0,j-24),r=27-max(0,j-25);
+     b(l,v,r-l,1,ink);
+     if(j<3||j>31)continue;
+     b(l+3,v,r-l-6,1,j<6?light:j<25?fur:cream);
+     for(let u=-32;u<=0;u+=16)if(j<21+(u%5))b(u+round(j*.39),v,10-floor(j*.37),1,stripe)
+   }
+ }
+ const headY=(idle?-113:-99)-bounce;
+ g.translate(idle?4:13,headY);
+ // A layered white ruff with tufts that part over the two striped legs.
+ for(let j=0;j<36;j++){
+   const r=35-floor(j*.55)+(j%8<3?2:0),v=51+j;
+   b(-r,v,2*r,1,ink);
+   if(j<33)b(3-r,v,2*r-6,1,j<12?dark:j<26?fur:root);
+   const w=round(24-j*.21-max(0,j-23)*1.35)+(j%7<3?2:0);
+   b(2-w,v,2*w,1,j<14?cream:frost);
+   if(j>10&&j<33)b(6-w,v,2*w-6,1,j<16?white:milk)
+ }
+ for(const u of [-13,-3,7,14])for(let j=0;j<9;j++){
+   b(u+floor(j/3),74+abs(u%4)+j,6-floor(j*.6),1,j<3?white:frost)
+ }
+ const pair=(u,v,w,h,c)=>{b(u,v,w,h,c);b(-u-w,v,w,h,c)};
+ // Ears with dark lynx tips, pale trim and individual wisps.
+ for(const side of [-1,1])for(let j=0;j<31;j++){
+   const tip=side>0&&idle&&t%5.3>5?floor((31-j)/6):0;
+   const outer=33-floor(j/12)-tip,w=min(28,2+floor(j*.91));
+   const ear=(d,n,c)=>b(side===1?outer-d-n:d-outer,j,n,1,c);
+   ear(0,w,ink);
+   if(j>5)ear(2,w-5,fur);
+   if(j>9)ear(4,w-9,cream);
+   if(j>13)ear(6,w-13,'#d3987e');
+   if(j>16&&j%4<2)ear(3,w-10,white);
+   if(j>9&&j<17)ear(2,2,light);
+   if(j>=17&&j<23)ear(w-1,4,ink)
+ }
+ // Broad cheek tufts and the dark M on the forehead.
+ for(let j=0;j<44;j++){
+   const v=18+j,r=min(34,12+2*j,12+2*(43-j))+(j>19&&j<37?(j-19)%6:0);
+   b(-r,v,2*r,1,ink);
+   if(j<3||j>40)continue;
+   const q=r-3;
+   b(-q,v,2*q,1,j<6?light:j>35?warm:fur);
+   pair(q-5,v,5,1,j<24?dark:light);
+   if(j<18){
+     const m=round(4+abs(j-9)*.82);
+     pair(m,v,4,1,stripe);pair(m+4,v,2,1,warm);
+     if(j<13){
+       const tip=j<7?3:j<10?2:1;
+       b(-tip,v,2*tip,1,j<9?stripe:dark)
+     }
+     if(j>=9)pair(16+floor((j-9)*.55),v,4,1,stripe)
+   }
+   if(j>=19&&j<35){
+     const a=(j-19)%8;
+     pair(20+a,v,min(q-20-a,5+floor(a*.65)),1,a<6?stripe:warm);
+     pair(8+floor((j-19)*.42),v,6,1,light)
+   }
+ }
+ pair(11,31,10,2,cream);pair(15,30,8,2,light);
+ pair(22,34,7,3,stripe);pair(27,33,4,2,ink);
+ // Light olive eyes, dark almond-shaped rims, and vertical pupils.
+ const blink=t%4.8<.15,look=idle?round(1.5*sin(1.5*t)):1;
+ for(const u of [-13,15]){
+   b(u-6,43,13,3,cream);
+   if(blink){b(u-8,39,16,2,ink);b(u-5,41,10,1,ink);continue}
+   b(u-8,35,16,8,ink);b(u-6,33,12,12,ink);b(u-4,32,8,14,ink);
+   b(u-6,36,12,6,'#94964a');b(u-4,35,8,9,iris);
+   b(u-6,39,12,3,iris);b(u-4,42,8,2,'#eff295');
+   b(u-2+look,34,4,9,ink);b(u-3+look,36,6,5,ink);
+   b(u-4,35,3,3,milk);b(u+3,40,2,2,milk)
+ }
+ // Cinnamon bridge, outlined nose, pale muzzle and long white whiskers.
+ b(-4,40,10,10,warm); b(-2,38,4,8,light);
+ for(const u of [-5,8]){
+   b(u-7,49,14,7,cream);b(u-5,47,10,10,cream);b(u-5,52,10,4,white)
+ }
+ b(-2,56,8,3,white);
+ b(-4,48,12,3,ink);b(-2,51,8,2,ink);b(1,52,2,3,ink);
+ b(-2,49,8,2,'#e5957d');b(0,51,4,1,'#be695e');b(-2,49,3,1,'#ffcfac');
+ b(-4,55,5,1,ink);b(3,55,5,1,ink);b(-5,54,2,1,ink);b(7,54,2,1,ink);
+ pair(8,51,2,1,root);pair(11,53,2,1,root);
+ for(let k=0;k<3;k++)for(let j=0;j<5;j++)pair(14+j*6,50+k*2+(k-1)*j,6,1,j<2?cream:milk);
+ g.restore()
+}
 function drawCat(x,y,s,idle=false,id=worn,t=clock){
  if(!owned.includes(id))return mysteryCat(x,y,s,t);
+ if(id===MARKUS)return drawMarkus(x,y,s,idle,t);
  if(id===MAKSA)return drawMaksa(x,y,s,idle,t);
  const [,,fur,shade,light,bib,silk,fold,eye]=skins[id],ink=id===0?'#1a191f':'#191431',pink='#ff91a5',sun='#ffd559',milk='#fffef0';
  const walk=cat.ground&&!idle,rise=walk?round(1.4*(1-cos(t*32))):0;
@@ -815,7 +972,7 @@ function drawCat(x,y,s,idle=false,id=worn,t=clock){
    }
  }
  pair(7,14,4,4,solid?fur:peach);pair(8,17,8,3,solid?bib:peach);pair(10,16,3,3,solid?light:milk);
- if(id===0||id===3){
+ if(id===0){
    b(24,11,17,7,ink);b(26,8,6,4,ink);b(34,9,5,4,ink);
    b(29,11,3,4,light);b(36,11,2,4,light)
  }
@@ -889,12 +1046,6 @@ function drawCat(x,y,s,idle=false,id=worn,t=clock){
    b(-2,3,36,6,ink);b(4,0,24,6,ink);b(9,-4,14,8,ink);
    b(1,6,30,2,sun);b(6,1,20,4,'#42304d');b(10,-2,12,6,'#42304d');
    b(13,-1,7,4,milk);b(14,2,5,3,milk);b(14,1,2,2,ink);b(18,1,2,2,ink)
- }else if(id===3){
-   b(0,7,32,5,ink);b(1,8,30,2,'#93493a');
-   for(let u of [5,18]){
-     b(u,4,11,9,ink);b(u+1,5,9,7,sun);b(u+2,6,7,5,'#2774a5');
-     b(u+3,6,6,3,'#40d6ef');b(u+3,7,2,2,milk);b(u+5,6,2,1,milk)
-   }
  }else if(id===4){
    b(1,6,30,7,ink);b(1,7,30,5,silk);b(12,6,11,7,ink);
    b(13,7,9,5,'#aaa3ca');b(17,7,2,5,shade);b(15,9,6,1,shade);
@@ -1149,18 +1300,19 @@ loadOutfits();
 function saveOutfits(){
  try{localStorage.setItem(storageKey,JSON.stringify({food,owned,worn}));closetSaved=true}catch{closetSaved=false}
 }
-const outfitName=i=>owned.includes(i)?skins[i][0]:'Скин №'+i;
+const outfitName=i=>skins[i][0];
+const outfitObject=i=>i===MARKUS?'Маркуса':i===MAKSA?'Максу':'скин «'+outfitName(i)+'»';
 function previewSkin(i){
  showing=i;const name=outfitName(i),price=skins[i][1],have=owned.includes(i),on=i===worn,missing=price-food;
  backdrop=scene(have?skins[i][9]:1,144,96,94,true);
- $('portrait').setAttribute('aria-label',have?name:'Закрытый скин №'+i);
+ $('portrait').setAttribute('aria-label',have?name:name+', облик скрыт до покупки');
  $('wallet').innerHTML=rareIcon+food;
  $('wallet').setAttribute('aria-label','Запас корма '+food);
  $('outfit').textContent=name;
  $('cost').innerHTML=have?'Открыто '+owned.length+' из '+skins.length:missing>0?'Не хватает '+rareIcon+missing:'Хватает на этот скин';
  wear.disabled=have?on:missing>0;wear.className=on?'on':'';
  wear.innerHTML=on?'✓ Выбрано':have?'Выбрать':'Купить за '+rareIcon+price;
- wear.setAttribute('aria-label',on?'Уже выбрано':have?'Выбрать '+(i===MAKSA?'Максу':name):'Купить и выбрать '+name+' за '+price+' ед. корма');
+ wear.setAttribute('aria-label',on?'Уже выбрано':have?'Выбрать '+outfitObject(i):'Купить и выбрать '+outfitObject(i)+' за '+price+' ед. корма');
  $('saving').textContent=closetSaved?'Играть за выбранного персонажа можно во всех режимах.':'Сохранение недоступно. Скины останутся до закрытия вкладки.';
  $('looks').replaceChildren();
  skins.forEach(([,cost],index)=>{
@@ -1215,7 +1367,8 @@ function quickPanel(){
    const btn=document.createElement('button'),pic=document.createElement('canvas');
    pic.height=132;
    const marker=document.createElement('i');marker.innerHTML=lock;
-   btn.append(pic,marker);btn.onclick=()=>{showing=i;quickPanel()};
+   const label=document.createElement('b');label.textContent=outfitName(i);
+   btn.append(pic,marker,label);btn.onclick=()=>{showing=i;quickPanel()};
    $('quick').append(btn);thumbnails.push({btn,marker,pic})
  });
  thumbnails.forEach((tile,i)=>{
@@ -1225,7 +1378,7 @@ function quickPanel(){
      tile.unlocked=have
    }
    marker.hidden=have;
-   btn.setAttribute('aria-label',have?'Показать '+(i===MAKSA?'Максу':outfitName(i))+(i===worn?', выбрано':', открыт'):outfitName(i)+', закрыт, корм × '+skins[i][1]);
+   btn.setAttribute('aria-label',outfitName(i)+(i===worn?', выбрано':have?', доступно':', цена '+skins[i][1]+' ед. корма'));
    btn.setAttribute('aria-pressed',String(i===showing))
  });
  const name=outfitName(showing),price=skins[showing][1],have=owned.includes(showing);
@@ -1292,7 +1445,7 @@ function ui(){
    $('controls').append(act);
    let name=stage?stages[stage].name:'Бесконечный бег';
    $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень 0'+stage:'∞';
-   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(worn===MAKSA?'Макса дома!':'Томми дома!'):'Уровень пройден'):'Забег окончен';
+   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(worn===MARKUS?'Маркус дома!':worn===MAKSA?'Макса дома!':'Томми дома!'):'Уровень пройден'):'Забег окончен';
    $('summaryText').textContent=ready?stages[stage].intro:paused?name+' · '+floor(dist/10)+' м':(record?'Новый рекорд!  ':'')+floor(dist/10)+' м  ·  Рыбок '+eaten+(stage?' из '+collected:'  ·  Рекорд '+best+' м');
    $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'Темп '+(tier+1)+'/5 · Корм для скинов · 10 рыбок для щита'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
    if(!stage&&!paused)$('note').innerHTML='<span class="aqua">'+rareIcon+'+'+catchCount+' за забег · Корм в запасе '+food+'</span>'+(!closetSaved?' · До закрытия вкладки':'');
@@ -1447,7 +1600,7 @@ function jump(){
 function hit(fall,gate=false){
  const safe=bubble;
  if(protection<=0||gate){
-   if(bubble){bubble=false;charge=0;say(worn===MAKSA?'Щит спас Максу!':'Щит спас Томми!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
+   if(bubble){bubble=false;charge=0;say(worn===MARKUS?'Щит спас Маркуса!':worn===MAKSA?'Щит спас Максу!':'Щит спас Томми!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
    flash=.18;beep(safe?840:200,safe?360:40,.3,safe?'sine':'sawtooth',.06);burst(0,cat.y-11,safe?'#72ffff':'#ff9361',16)
  }
  if(hearts<=0){
