@@ -1821,11 +1821,17 @@ let untilFood=0,previousObstacle='',tier=0,fell=false,pitTaps=0,nextLifeAt=Infin
 const gravity=482, floorStep=42;
 let reserve=false,parry=0,cameraY=0;
 function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
+// Keep the failed gap fixed until landing or game over. A marked double
+// jump cannot be converted into a rescue by waiting or tapping repeatedly.
+const wallReach=18;
 function escapePit(){
- const roof=dropTarget();
+ const roof=cat.pitRoof;
+ if(!fell||!roof||roof.wide)return;
+ cat.pitRoof=null;
  fell=false;pitTaps=0;cat.jumps=2;cat.ground=false;cat.ride=null;
  cat.queue=cat.grace=0;
- // Fit only the vertical arc to the approaching roof. Scrolling never changes.
+ // Leave enough air time after clearing the lip, even from a deep fall
+ // against the wall. Horizontal movement resumes only above the roof.
  let flight=max(.24,runSeconds(roof.x)-runSeconds(dist)+.18);
  // A late tap on a narrow gap may put us close to the first obstacle.
  // Land before its near edge without moving the obstacle or granting immunity.
@@ -1835,6 +1841,8 @@ function escapePit(){
    flight=min(flight,max(.135,untilHit-.16))
  }
  const rise=Math.sqrt(max(0,cat.y-roof.y)+28),descent=Math.sqrt(28);
+ const crossing=(wallReach+4)/paceAt(dist);
+ flight=max(flight,crossing*(rise+descent)/(2*descent));
  const scale=(rise+descent)/flight;
  cat.liftGravity=2*scale*scale;
  cat.v=-2*scale*rise-cat.liftGravity/240;
@@ -1857,7 +1865,7 @@ function appendRoof(){
  const level=lastLevel+Number(climb)-Number(down);
  const nextSlope=change?n+rand(3,5):(prev.nextSlope||5);
  const wide=climb||(!change&&edge>1500&&!prev.wide&&random()<.15+.27*difficulty);
- const seconds=climb?.55+random()*.09:down?.35+random()*.07:
+ const seconds=climb?.64+random()*.04:down?.35+random()*.07:
    wide?.89+random()*.12:.32+random()*(.105+difficulty*.08);
  const gap=round(v*seconds),start=edge+gap;
  const offset=prev.y+lastLevel*floorStep;
@@ -1966,7 +1974,7 @@ function course(){
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
  mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=reserve=false;parry=cameraY=0;velocity=initialPace;hearts=3;tier=0;fell=false;pitTaps=0;previousObstacle='';held='';finish=Infinity;
- cat={y:0,v:0,level:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
+ cat={y:0,v:0,level:0,pitRoof:null,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
@@ -1982,7 +1990,7 @@ function pause(){if(mode!=='play'||fell)return;mode='pause';ui()}
 function action(){
  if(mode==='skins')return;
  if(mode==='play'&&fell){
-   if(++pitTaps===2)escapePit();
+   if(cat.pitRoof&&!cat.pitRoof.wide&&++pitTaps===2)escapePit();
    return
  }
  if(mode==='home'){levels();return}
@@ -2011,6 +2019,7 @@ function hit(fall,gate=false,kind=''){
  }
  const safe=stage&&bubble;
  if(fall&&!stage){
+   cat.pitRoof=dropTarget();
    fell=true;pitTaps=flash=notice=cat.queue=0;
    particles=[];cat.liftGravity=0;
    ui();beep(420,110,.46,'triangle',.10);
@@ -2052,6 +2061,7 @@ function update(dt){
    if(rank>tier){tier=rank;if(!fell)say('Темп '+(tier+1)+' из 5 · Быстрее!',1.15)}
    while(points.length&&points[0].x<dist-X-130)points.shift()
  }
+ const fromX=dist;
  dist+=velocity*dt;ensureWorld();
  if(platforms[0].x+platforms[0].w<dist-X-30)platforms.shift();
  protection=max(0,protection-dt);flash=max(0,flash-dt);parry=max(0,parry-dt);
@@ -2063,6 +2073,20 @@ function update(dt){
  cat.queue=max(0,cat.queue-dt);jump();
  let old=cat.y,wasGrounded=cat.ground;
  cat.v+=(cat.liftGravity||gravity)*dt;cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
+ // Sweep the front of the sprite against the next facade before pickups,
+ // damage and the early return for free fall. A top landing wins at the lip.
+ const wall=cat.pitRoof||platforms.find(p=>p.x>fromX+5);
+ if(wall&&dist+wallReach>=wall.x){
+   const landing=!fell&&old<=wall.y+.7&&cat.v>=0&&dist>=wall.x-5;
+   if(!landing&&cat.y>wall.y+.7){
+     dist=wall.x-wallReach;
+     if(!fell&&!cat.liftGravity){
+       cat.v=max(0,cat.v);
+       hit(true);
+       if(stage)return
+     }
+   }
+ }
  if(fell){
    // Keep the normal vertical velocity and acceleration. Only the bottom
    // of the viewport ends the rescue opportunity. Ignore pickups below roofs.
