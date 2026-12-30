@@ -1820,7 +1820,9 @@ const runSeconds=x=>(paceAt(x)-initialPace)/acceleration+max(0,x-atTop)/topPace;
 let untilFood=0,previousObstacle='',tier=0,fell=false,pitTaps=0,nextLifeAt=Infinity;
 const gravity=482, floorStep=42;
 let reserve=false,parry=0,cameraY=0;
-function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
+// The right edge is exact in endless mode. Story levels keep their existing timing.
+function roofEnd(p){return p.x+p.w+(stage?5:0)}
+function dropTarget(){return platforms.find(p=>roofEnd(p)>=dist)}
 // Keep the failed gap fixed until landing or game over. A marked double
 // jump cannot be converted into a rescue by waiting or tapping repeatedly.
 const wallReach=18, rescueDepth=24; // World units below the landing roof, independent of screen size.
@@ -1985,7 +1987,7 @@ function start(){
    let first=rand(120,164);
    golds.push({x:first-23,y:-27},{x:first,y:-41,rare:true},{x:first+23,y:-27});
    platforms[0].w+=rand(-10,40);
-   ensureWorld()
+   ensureWorld();cat.ride=platforms[0];cat.grace=0
  }
  ui();beep(340,780,.22)
 }
@@ -1993,7 +1995,10 @@ function pause(){if(mode!=='play'||fell)return;mode='pause';ui()}
 function action(){
  if(mode==='skins')return;
  if(mode==='play'&&fell){
-   if(cat.canRescue&&++pitTaps===2)escapePit();
+   if(!cat.canRescue)return;
+   if(!pitTaps){pitTaps=1;cat.firstTap=cat.dropAge}
+   else if(cat.dropAge-cat.firstTap<.05-1e-8)pitTaps=0;
+   else escapePit();
    return
  }
  if(mode==='home'){levels();return}
@@ -2017,19 +2022,22 @@ function beginDrop(target){
  const left=platforms[platforms.indexOf(target)-1];
  const edge=left?left.x+left.w:dist-25;
  cat.pitRoof=target;
- cat.canRescue=!stage&&!target.wide&&!target.climb;
+ // A jump buffered by mashing in midair cannot carry into a rescue.
+ cat.canRescue=!stage&&!target.wide&&!target.climb&&!cat.queue;
+ cat.dropAge=0;
  cat.dropStart=cat.y;
  // Tuck the tail away from the take-off edge without scrolling the world.
  cat.dropShift=min(target.x-dist-wallReach,max(0,edge+21-dist));
  cat.dropOffset=0;
- cat.v=max(0,cat.v);cat.ground=false;cat.ride=null;
+ // Start descending visibly even when a wall cancels an upward jump.
+ cat.v=max(120,cat.v);cat.ground=false;cat.ride=null;
  fell=true;pitTaps=flash=notice=parry=cat.queue=cat.grace=cat.liftGravity=0;
  particles=[];held='';
  ui();beep(420,110,.46,'triangle',.10)
 }
 function stepDrop(dt){
  // Falling cannot update the runner, scenery position or platform selection.
- cat.v+=gravity*dt;cat.y+=cat.v*dt;
+ cat.dropAge+=dt;cat.v+=gravity*dt;cat.y+=cat.v*dt;
  cat.dropOffset=cat.dropShift*min(1,(cat.y-cat.dropStart)/13);
  if(cat.canRescue&&cat.y>cat.pitRoof.y+rescueDepth){
    cat.canRescue=false;pitTaps=0
@@ -2100,6 +2108,16 @@ function update(dt){
   if(cat.ride)cat.y=cat.ride.y
  }
  cat.queue=max(0,cat.queue-dt);jump();
+ // Walking off a roof starts free fall in this very step. A jump already
+ // launched from the roof has cleared cat.ground and keeps its own arc.
+ if(!stage&&cat.ground&&cat.ride&&fromX<=roofEnd(cat.ride)&&dist>roofEnd(cat.ride)){
+   const next=dropTarget();
+   if(next.y-cat.y<floorStep){
+     beginDrop(next);stepDrop(dt);return
+   }
+   // A lower deck can still be reached by gravity. No air launch on the way.
+   cat.v=36;cat.grace=0;cat.jumps=2
+ }
  let old=cat.y,wasGrounded=cat.ground;
  cat.v+=(cat.liftGravity||gravity)*dt;cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
  // Sweep the front of the sprite against the next facade before pickups,
@@ -2115,8 +2133,8 @@ function update(dt){
    }
  }
  for(let p of platforms){
-   if(dist<p.x-5||dist>p.x+p.w+5)continue;
-   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.level=p.level||0;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=.075}
+   if(dist<p.x-5||dist>roofEnd(p))continue;
+   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.level=p.level||0;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=stage?.075:0}
 
  }
  // Camera tracks the landed roof, never the jump or a fall.
@@ -2127,7 +2145,7 @@ function update(dt){
  if(!cat.ground&&cat.v>0){
    const target=dropTarget();
    if(target&&(!stage||target.wide||target.climb)){
-     if(cat.grace<=0&&cat.y>max(cat.lastRoofY,target.y)+1){
+     if(cat.grace<=0&&cat.y>max(cat.lastRoofY,target.y)+(stage?1:0)){
        hit(true,false,'',target);return
      }
    }else if(stage&&cat.y>26){hit(true);return}
@@ -2189,7 +2207,7 @@ $('homeBtn').onclick=()=>{mode='home';stage=0;dist=0;rebuild();ui()};
 $('levelsBtn').onclick=levels;
 $('endless').onclick=()=>{stage=0;rebuild();start()};
 $('pause').onclick=pause;act.onclick=action;
-canvas.addEventListener('pointerdown',e=>{if(e.button===0&&mode==='play'){e.preventDefault();action()}});
+canvas.addEventListener('pointerdown',e=>{if(e.button===0&&e.isPrimary!==false&&mode==='play'){e.preventDefault();action()}});
 document.addEventListener('keydown',e=>{
  if(e.repeat)return;
  const keyCode=({' ':'Space','Spacebar':'Space','Escape':'Escape','ArrowUp':'ArrowUp','Enter':'Enter',p:'KeyP',P:'KeyP',m:'KeyM',M:'KeyM'})[e.key]||e.code;
