@@ -282,6 +282,50 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
  #quick button{max-width:calc((98vw - 8.7em - 8 * clamp(6px,.68vw,10px) - 5vw)/9)}
 }
 </style>
+<style>
+#pageFrame{perspective:1600px;min-width:0}
+#pager{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#171937ed;box-shadow:0 0 0 3px #100f2b,inset 0 0 0 2px #58598c;min-width:0}
+#pager button{background:var(--gold);color:#241932;width:58px;height:44px;box-shadow:inset 0 3px #ffec98,inset 0 -4px #d78042}
+#pager button:disabled{background:#282850;color:#696b98;box-shadow:inset 0 0 0 2px #414474}
+#pager button:not(:disabled):hover{filter:brightness(1.18)}
+#pager button:active{transform:translateY(2px)}
+#pager svg{width:23px;height:23px;fill:currentColor}
+#nextPage svg{transform:scaleX(-1)}
+#pager>div{display:flex;align-items:center;justify-content:center;gap:14px;flex:1}
+#chapter{font-size:clamp(15px,2vw,21px)}
+#pages{color:#88f7f1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pager>div:before,#pager>div:after{content:"";flex:1;border-top:3px dotted #555989}
+#book{gap:clamp(14px,2.4vh,26px)}
+#book .tile .name{gap:3px}
+#book .tile:disabled canvas{filter:saturate(.85) brightness(.80)}
+@media(max-width:760px){
+ #book header{gap:8px}
+ #pager button{width:46px;height:40px}
+ #pager>div{gap:9px}
+ #book .tile .name{font-size:clamp(12px,3.6vw,17px)}
+ #book .tile small{font-size:clamp(11px,3.2vw,14px)}
+ #book header h1{font-size:clamp(20px,6vw,30px)}
+ #book header b{font-size:clamp(12px,3.7vw,16px)}
+ #map{padding:16px 4vw 22px}
+}
+@media(max-height:720px) and (max-width:760px){
+ #book{gap:13px}#book footer{gap:8px}#book footer small{font-size:12px}
+ .tile canvas{height:clamp(52px,10vh,72px)}
+ #book footer button{padding:9px 14px;font-size:15px}
+}
+@media(max-height:520px) and (min-width:521px){
+ #map{padding:10px 4vw 14px}#book{gap:11px}
+ #book header h1{font-size:23px}#pager button{height:33px}
+ #book .tile canvas{height:14vh}#book .tile .name{font-size:14px}
+ #book .tile small{font-size:11px}#book footer small{font-size:11px}
+}
+#pageFrame{isolation:isolate;overflow:clip;overflow-clip-margin:10px}
+@media(max-width:380px) and (max-height:610px){
+ #map{padding:10px 4vw 12px}#book{gap:12px}
+ #book .tile canvas{height:9vh}#book .tile small{padding-bottom:7px}
+ #book footer small{font-size:11px}#pager button{height:36px}
+}
+</style>
 </head>
 <body>
 <main>
@@ -304,7 +348,12 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 <section id="map" hidden>
 <div id="book">
 <header><button class="ico" id="homeBtn" aria-label="Главная"></button><div><h1>Уровни</h1></div><button class="secondary dress" id="mapDress"></button><b id="total"></b></header>
-<div id="grid"></div>
+<nav id="pager" aria-label="Страницы уровней">
+<button id="previousPage" aria-label="Предыдущая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h3v2H8v2H6v2h9v3H6v2h2v2h2v2H7v-2H5v-2H3v-2H1V7h2V5h2V3h2z"/></svg></button>
+<div aria-live="polite"><span id="chapter"></span><span id="pages"></span></div>
+<button id="nextPage" aria-label="Следующая страница"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h3v2H8v2H6v2h9v3H6v2h2v2h2v2H7v-2H5v-2H3v-2H1V7h2V5h2V3h2z"/></svg></button>
+</nav>
+<div id="pageFrame"><div id="grid"></div></div>
 <footer><small>Звёзды за финиш, все три жизни и сбор 70% рыбок</small><button id="endless"><span>∞</span> Бесконечный бег</button></footer>
 </div>
 </section>
@@ -1466,8 +1515,197 @@ const themes=[
  ['#081540','#0b667d','#7dedda','#163353','#306584','#d5fff5'],
  ['#361c5b','#d54c72','#ffc767','#502650','#a8465d','#fff6ac']
 ];
+// The postcards and the moving skyline share one pixel-art drawing per city.
+const cityColors=[
+ ['#121c51','#664d98','#ffb486','#30244b','#65436c','#ffdf84','#842f4b'],
+ ['#100d36','#3b3599','#ff76a8','#121636','#443d84','#76f8ff','#333164'],
+ ['#0c579b','#3eafda','#ffdc97','#584270','#997081','#fff0a9','#9b5846'],
+ ['#313883','#df6573','#ffcf77','#493052','#98526a','#ffdf82','#2d5375'],
+ ['#25174a','#795795','#ffae84','#301d46','#684274','#ffe19a','#354364'],
+ ['#0d103a','#48308c','#f55190','#181539','#482b6d','#6dfdf4','#3d2254']
+];
+function travelScene(id,w,h,line,preview,oldSeed){
+ const [nightBlue,blue,haze,ink,far,light]=cityColors[id-7];
+ const pic=layer(w,h),base=round(line*(preview?.89:.82));
+ const gradient=g.createLinearGradient(0,0,0,base);
+ gradient.addColorStop(0,nightBlue);gradient.addColorStop(.52,blue);gradient.addColorStop(1,haze);
+ rect(0,0,w,h,gradient);
+ const day=id===9||id===10,sun=id===12?'#ff7897':day?'#fff4bd':'#fff2cb';
+ const sx=round(w*(id===9?.77:id===10?.41:.74)),sy=round(base*(preview?.35:.36)),radius=round(min(w*.09,line*.124));
+ if(!day)for(let n=0;n<w*line/270;n++)rect(rand(0,w),rand(0,base*.74),1,1,n%4?'#fff9dd80':light);
+ glow(sx,sy,radius*3,sun+'ab');disc(sx,sy,radius,sun);
+ if(id===11)disc(sx+round(radius*.43),sy-round(radius*.23),round(radius*.94),blue);
+ for(let i=0;i<w/9;i++){
+   const x=rand(-16,w),y=rand(base*.18,base*.87),q=rand(9,42);
+   rect(x,y,q,1,haze+'86');rect(x+q*.28,y-2,q*.45,2,haze+'60');
+   if(day)rect(x+5,y+3,q*.73,1,'#fff5d887')
+ }
+ const water=id===9?'#208bb4':day?'#b26877':blue;
+ rect(0,base,w,h-base,water);
+ for(let y=base;y<h;y++){
+   for(let i=0;i<w/34;i++)rect(rand(0,w),y,rand(3,19),1,i%2?ink+'4f':haze+'68');
+   rect(sx+rand(-radius,radius),y,rand(1,radius+4),1,sun+'aa')
+ }
+ const back=layer(w,h);
+ const repeats=max(1,round(w/(line*2.02))),unit=min(w/repeats/160,base/67);
+ for(let k=0;k<repeats;k++){
+   g.save();g.translate(round((k+.5)*w/repeats-80*unit),base);g.scale(unit,unit);
+   const rim=round(w/repeats/unit/2)+2;
+   const box=(x,y,b,h,c)=>rect(x,-y-h,b,h,c);
+   const dot=(x,y,r,c)=>disc(x,-y,r,c);
+   const stroke=(x,y,X,Y,c,r=1)=>{
+     const count=max(1,abs(X-x),abs(Y-y));
+     for(let j=0;j<=count;j++)rect(x+(X-x)*j/count,-y-(Y-y)*j/count,r,r,c)
+   };
+   const block=(x,y,b,z,c,lit=light)=>{
+     box(x,y,b,z,c);box(x,y,1,z,ink);
+     for(let j=3;j<z-1;j+=4)for(let i=2;i<b-1;i+=4)if(random()>.5)box(x+i,y+j,1,2,lit)
+   };
+   const peak=(x,y,w,h,c)=>{for(let j=0;j<h;j++){const r=round(w*(1-j/h));box(x-r,y+j,r*2+1,1,c)}};
+   const beacon=(x,y,c)=>{glow(x,-y,5,c+'a0');star(x,-y,c,1)};
+   for(let x=80-rim;x<80+rim;x+=8)block(x,0,9,rand(4,15),far,haze);
+   if(id===7){
+     // Red crenellated wall, clock tower and striped onion domes.
+     const brick='#a04455',snow='#ffe6be',jade='#27706d';
+     for(const [x,z,c] of [[80,19,jade],[94,26,'#dc604f'],[107,18,'#458c95'],[122,22,'#ae4350'],[136,15,jade]]){
+       block(x-6,0,13,z,brick);box(x-5,z-4,11,4,snow);
+       for(let j=0;j<14;j++){
+         let r=round(7*sin((j+3)*PI/17)*(1-j/24));
+         box(x-r,z+j,r*2+1,1,c);
+         for(let i=-r;i<=r;i++)if((i+j+10)%5<2)box(x+i,z+j,1,1,light)
+       }
+       box(x,z+11,1,6,ink);box(x-1,z+15,3,1,ink)
+     }
+     box(0,0,160,8,brick);
+     for(let i=0;i<160;i+=4){box(i,8,3,3,brick);box(i,11,3,1,snow);box(i+1,3,1,3,ink)}
+     for(const x of [10,54,149]){
+       const z=x===54?30:15,r=x===54?10:6;
+       block(x-r,0,r*2+1,z,brick);box(x-r-1,z,2*r+3,2,snow);
+       for(let j=-1;j<=1;j++)box(x+j*4-1,z+2,3,5,ink);
+       box(x-r+1,z+7,r*2-1,2,snow);peak(x,z+9,r-1,r*2,jade);
+       stroke(x-r+1,z+9,x,z+9+r*2,snow);box(x,z+8,1,r*2+5,ink);beacon(x,z+13+r*2,'#ff454d')
+     }
+     dot(54,21,8,light);dot(54,21,7,ink);
+     for(let i=0;i<12;i++)box(54+6*sin(PI*i/6),20+6*cos(PI*i/6),1,1,light);
+     stroke(54,21,54,26,snow);stroke(54,21,58,19,snow)
+   }else if(id===8){
+     // Glass towers, asymmetric crowns and a twisting facade.
+     for(const [x,b,z,col] of [[6,15,26,'#ae518e'],[47,19,43,'#4a61b3'],[66,17,60,'#473e94'],[85,13,50,'#6457a2'],[124,12,39,'#a34889'],[138,18,32,'#36509d']]){
+       block(x,0,b,z,ink,col);box(x+2,0,3,z-2,col);box(x+b-2,0,1,z,light);
+       for(let j=2;j<z;j+=3)box(x+1,j,b-2,1,j%2?col:'#b4beff');
+       for(let j=0;j<6;j++)box(x,z+j,b*(6-j)/6,1,col);
+       box(x,z,1,8,ink);beacon(x,z+8,'#ff77aa')
+     }
+     for(let j=0;j<45;j++){
+       let u=31+sin(j/9)*4,r=7+round(3*cos(j/7));
+       box(u-r,j,2*r,1,ink);box(u-r+1,j,2*r-2,1,j%3?'#4350a6':light);box(u+4*cos(j/9),j,2,1,'#e581f9')
+     }
+     for(let i=0;i<160;i+=12)block(i,0,12,rand(4,11),ink,'#ffbd7a')
+   }else if(id===9){
+     // Benacantil, the stepped ramparts of Santa Bárbara and the marina.
+     for(let x=-5;x<121;x++){
+       const z=round(5+30*max(0,1-abs(x-60)/(x<60?59:43))+4*sin(x/11));
+       box(x,0,1,z,'#a56959');box(x,z*.52,1,z*.48,'#d78f61');
+       box(x,z-3,1,4,'#ffc27f');if(x%7<3)box(x,z-9,1,6,'#cd8059')
+     }
+     for(const [x,y,b] of [[26,19,20],[41,26,35],[55,32,21],[70,24,16],[81,19,12]]){
+       box(x,y-5,b,11,'#c4774c');box(x,y,b,7,'#ffda96');box(x,y+7,b,1,'#fff3c9');
+       for(let i=2;i<b-1;i+=5)box(x+i,y+3,2,2,'#693f4f')
+     }
+     box(62,40,1,11,ink);box(63,47,8,4,'#e74139');box(63,48,8,2,light);
+     for(let x=0;x<108;x+=9){
+       let z=rand(5,15);block(x,0,10,z,'#ffdbb5','#527195');box(x-1,z,12,2,'#e06444')
+     }
+     for(const x of [17,91,101]){
+       box(x,0,2,20,ink);
+       for(let j=-2;j<=2;j++)for(let t=0;t<8;t++)box(x+t*j*.6,20+t*(1-abs(j)*.18)-t*t*.15,2,2,'#186061')
+     }
+     for(const x of [119,146]){
+       box(x,0,1,23,ink);box(x-10,0,21,2,ink);
+       for(let j=0;j<18;j++){box(x+2,j+4,1+(18-j)*.44,1,'#fff9da');box(x-2-j*.4,20-j,1+j*.4,1,'#f69a57')}
+     }
+   }else if(id===10){
+     for(const x of [37,122]){
+       for(const a of [-3,3])box(x+a,0,2,47,'#8f3849');
+       for(let j=4;j<=44;j+=8){box(x-3,j,8,2,ink);stroke(x-2,j,x+3,j+7,'#b84a45')}
+       box(x-4,46,10,2,ink);beacon(x,49,'#ff6868')
+     }
+     for(let x=0;x<160;x++){
+       const height=23+22*((x-79)/42)**2;
+       const z=x<37?45-(37-x)*.8:x>122?45-(x-122)*.8:height;
+       box(x,z,1,2,'#842e4c');if(x%4===0)box(x,16,1,z-15,'#9b3e50')
+     }
+     box(0,14,160,3,ink);box(0,17,160,1,'#ffb15e');
+     for(let i=0;i<160;i+=7)box(i,16,1,1,'#fffad6');
+     for(let i=0;i<26;i++){
+       const x=i*7,z=round(4+8*(1+sin(i/3)));
+       block(x,0,8,z,i%2?'#ffc77b':'#f29067',ink);peak(x+4,z,5,4,'#a3434a')
+     }
+     box(92,1,22,11,ink);box(93,2,20,9,'#ffb627');for(let i=95;i<113;i+=4)box(i,6,3,4,ink)
+   }else if(id===11){
+     const x=63;
+     for(const side of [-1,1]){
+       for(let j=0;j<58;j++){
+         const r=round(1+18*((58-j)/58)**3);
+         box(x+side*r-1,j,3,1,ink);
+         if(j%4===0)box(x+side*r,j,1,1,light)
+       }
+       stroke(x+side*14,0,x+side*3,38,ink,2)
+     }
+     for(let j=13;j<41;j+=5){const r=round(1+18*((58-j)/58)**3);stroke(x-r,j,x+r-1,j+4,ink);stroke(x+r,j,x-r+1,j+4,ink)}
+     for(const [y,r] of [[14,12],[27,7],[51,3]]){box(x-r,y,2*r+1,3,ink);box(x-r,y+2,2*r+1,1,light)}
+     box(x,54,1,9,ink);beacon(x,63,light);
+     for(const x of [12,31,108,129,144]){
+       const z=rand(11,18);block(x-9,0,19,z,ink);
+       for(let i=0;i<5;i++)box(x-10+i,z+i,21-2*i,1,ink);
+       box(x-5,z+4,3,5,ink);box(x-10,z,21,1,far)
+     }
+     stroke(66,62,111,48,'#ffeabc88')
+   }else{
+     for(let j=0;j<43;j++){
+       const r=round(1+j*.96);box(114-r,43-j,r*2,1,'#773880');
+       if(j<10+3*sin(j))box(114-r,43-j,r*2,1,'#fac1df')
+     }
+     for(const side of [-1,1])stroke(54,58,54+side*11,0,'#fc5061',2);
+     for(let j=6;j<52;j+=6){let r=round(11-j/6);stroke(54-r,j,54+r,j+6,'#ff915b');stroke(54+r,j,54-r,j+6,'#ff915b')}
+     for(const j of [27,46]){box(47,j,16,5,ink);box(48,j+1,14,2,light)}
+     box(54,53,2,12,'#ff9776');beacon(54,65,'#feffff');
+     for(let x=0;x<160;x+=13){
+       let z=rand(9,25),c=x%2?'#fd59bb':light;block(x,0,13,z,ink,c);
+       box(x+8,z-13,4,15,c);for(let i=0;i<4;i++)box(x+9,z-i*3,2,2,ink);
+       box(x+2,z,4,2,far)
+     }
+   }
+   box(80-rim,-2,rim*2,2,ink);
+   for(let i=0;i<32;i++)box(rand(0,158),-rand(3,9),rand(1,6),1,i%3?light+'8a':ink+'aa');
+   g.restore()
+ }
+ g=ctx;seed=oldSeed;
+ if(preview){pic.getContext('2d').drawImage(back,0,0);return pic}
+ sky=pic;city=back;night=base;stars=[];
+ if(!day)for(let i=0;i<20;i++)stars.push([i*73%w,i*31%round(line*.44),i])
+}
+function travelRoof(p,x,y){
+ const [,,,ink,,lit,wall]=cityColors[stage-7],w=p.w;
+ x=round(x);y=round(y);
+ const glass=stage===8||stage===12;
+ rect(x,y,w,H-y,ink);rect(x+2,y+6,w-4,H-y,wall);
+ const spacing=glass?16:22;
+ for(let a=6+max(0,floor((-x-8)/spacing))*spacing;a<min(W-x+1,w-15);a+=spacing){
+   for(let j=18;j<H-y+round(cameraY);j+=glass?14:27){
+     const on=(a*7+j*3+p.n*5)%11<5;
+     rect(x+a-1,y+j-1,13,glass?12:19,ink);
+     rect(x+a,y+j,11,glass?9:16,on?lit:'#262343');
+     rect(x+a,y+j+3,11,1,wall);rect(x+a+5,y+j,1,16,ink);
+     if(!glass)rect(x+a-2,y+j+16,15,2,ink)
+   }
+ }
+ rect(x-1,y-2,w+2,8,ink);rect(x,y-2,w,3,stage===9?'#ffbe8e':lit);
+ for(let i=3;i<w-5;i+=9)rect(x+i,y+2,6,2,wall)
+}
 function scene(id,w,h,line,preview=false){
  let oldSeed=seed;seed=id*131+94;
+ if(id>6)return travelScene(id,w,h,line,preview,oldSeed);
  let [a,b,c,d,e,f]=themes[id],pic=layer(w,h),gr=g.createLinearGradient(0,0,0,line);
  gr.addColorStop(0,a);gr.addColorStop(.56,b);gr.addColorStop(1,c);rect(0,0,w,h,gr);
  const base=round(line*.9),cx=round(w*(preview?.7:.77)),cy=round(line*(preview?.39:.34)),rad=round(min(line*.16,w*.11));
@@ -1547,6 +1785,7 @@ function scene(id,w,h,line,preview=false){
  for(let i=0;i<25;i++)stars.push([(i*73)%w,(i*31)%round(line*.47),i])
 }
 function surface(p,x,y){
+ if(stage>6)return travelRoof(p,x,y);
  if(stage===0||stage===1||stage===6) return roof(x,y,p.w,p.n);
  x=round(x);y=round(y);
  let w=p.w,[dark,edge,top]=[[],[],['#32233d','#995745','#ffce88'],['#181439','#7345a0','#f2a0ff'],['#101b35','#375474','#f1af52'],['#102442','#457ca4','#c8ffff']][stage];
@@ -1597,14 +1836,32 @@ const stages=[null,
  {name:'Звёздная башня',tag:'Двойной прыжок',speed:112,route:'g D p g D g p D p D g D',intro:'Открыт двойной прыжок! На широком пролёте прыгни с края и ещё раз в верхней точке. Бирюзовые метки подскажут момент.'},
  {name:'Грозовой порт',tag:'Электрические ворота',speed:123,route:'f f G p D g p g f f G D p g',intro:'Собери 10 рыбок для щита. Он сработает сам и спасёт от одной ошибки. Сохрани щит до ворот, чтобы пройти сквозь разряд и не потерять жизнь.'},
  {name:'Ледяной лес',tag:'Ночные совы',speed:136,route:'g o p D o g p o D p g o p D g o D',intro:'Под совами пробегай по земле. Если прыгнешь, заденешь крылья. Ледяные шипы перепрыгивай.'},
- {name:'Белые ночи',tag:'Финал на скорости',speed:149,route:'p g o D p g G o p D g p o g D G p o D p g D',intro:'Доберись до флага на рассвете. Береги щит для двух ворот и следи за совами между прыжками.'}
+ {name:'Белые ночи',tag:'Финиш в Петербурге',speed:149,route:'p g o D p g G o p D g p o g D G p o D p g D',intro:'Доберись до флага на рассвете. Береги щит для двух ворот и следи за совами между прыжками.'},
+ {name:'Кремль',tag:'Москва · Куранты',speed:154,route:'p g + o c - g! D p G g + s o - c g! + G D o - g! D',
+  intro:'Москва встречает боем курантов. После короткой крыши сразу прыгай дважды. Бирюзовые стрелки показывают, где оттолкнуться и где прыгнуть ещё раз.'},
+ {name:'Москва-Сити',tag:'Стеклянные башни',speed:160,route:'g + p! + D o G - g! D - c s! + o + G p - D - g! + p D',
+  intro:'Поднимись на две крыши подряд. На высоких уступах второй прыжок нужен чуть раньше, чем на широких пролётах.'},
+ {name:'Аликанте',tag:'Санта-Барбара',speed:166,route:'c g! D o + s! + g G - D c! D - o g! + p D G + s - g! D - c',
+  intro:'От яхт в порту до крепости Санта-Барбара. Перепрыгни ящик, приземлись на узкую крышу и сразу уходи в двойной прыжок.'},
+ {name:'Лиссабон',tag:'Семь холмов',speed:171,route:'g! + - c! + o G - + p! + - D - g! + o G - g! + D + s - c! D - g',
+  intro:'На семи холмах меняется ритм. С высокой крыши прыгай один раз и дождись приземления перед следующим подъёмом.'},
+ {name:'Париж',tag:'Огни на Сене',speed:178,route:'p! D g! + o G - c! D o g + s! + G - p! D - o D g! + G c! + D - s - D',
+  intro:'Смотри на дорожки из рыбок над Сеной. Они зарядят щит для трёх ворот. Под совами беги по крыше.'},
+ {name:'Токио',tag:'Неоновый финал',speed:184,route:'g! D p! + o G c! + D - g! D s - o c! + G p! D - D g! + o + G - s! D - g! + D',
+  intro:'Финал над Токио. Чередуй короткие прыжки с двойными, ныряй под сов и береги щит для ворот на последнем подъёме.'}
 ];
 const mapEl=$('map'),grid=$('grid'),result=$('result'),meter=$('meter'),fill=$('fill');
 const touch=matchMedia('(pointer:coarse)').matches,verb=touch?'Коснись экрана':'Нажми пробел или кликни мышью';
-let stage=0,finish=Infinity,collected=0,points=[],progress=[0,0,0,0,0,0],tip=0,held='',time=0,guide=0,storageOK=true;
-try{let saves=JSON.parse(localStorage.getItem('tommyStory1'));if(Array.isArray(saves)&&saves.length===6&&saves.every(v=>Number.isInteger(v)&&v>=0&&v<=3))progress=saves}catch{storageOK=false}
+let stage=0,finish=Infinity,collected=0,points=[],progress=Array(stages.length-1).fill(0),tip=0,held='',time=0,guide=0,storageOK=true;
+for(let page=0;page<2;page++){
+ try{
+   const saves=JSON.parse(localStorage.getItem('tommyStory'+(page+1)));
+   if(Array.isArray(saves)&&saves.length===6&&saves.every(v=>Number.isInteger(v)&&v>=0&&v<=3))
+     progress.splice(page*6,6,...saves)
+ }catch{storageOK=false}
+}
 const score=()=>progress.reduce((a,b)=>a+b,0);
-const nextStage=()=>progress.indexOf(0)<0?6:progress.indexOf(0)+1;
+const nextStage=()=>progress.indexOf(0)<0?lastStage:progress.indexOf(0)+1;
 const doubleOK=()=>!stage||stage>=3;
 const shieldOK=()=>!stage||stage>=4;
 const lock=svg('M4 7V4h1V2h6v2h1v3h2v8H2V7zm2 0h4V4H6zm1 2v3h2V9z');
@@ -1721,20 +1978,48 @@ $('dress').onclick=()=>{
  }else dress(showing)
 };
 $('runNow').onclick=$('collect').onclick;
+const pageSize=6,lastStage=stages.length-1,numberOf=id=>String(id).padStart(2,'0');
+let mapPage=0,turning=false;
+const previousPage=$('previousPage'),nextPage=$('nextPage');
+function selectOnPage(){
+ const first=mapPage*pageSize+1;
+ return max(first,min(nextStage(),first+pageSize-1))
+}
 function cards(){
  grid.replaceChildren();let next=nextStage();
- $('total').textContent='★ '+score()+' / 18';
- for(let id=1;id<=6;id++){
+ $('total').textContent='★ '+score()+' / '+lastStage*3;
+ $('chapter').textContent=mapPage?'Путешествие':'Петербург';
+ $('pages').textContent=mapPage?'2 / 2':'1 / 2';
+ previousPage.disabled=!mapPage;nextPage.disabled=!!mapPage;
+ for(let id=1+pageSize*mapPage;id<=pageSize*(mapPage+1);id++){
   let item=document.createElement('button'),closed=id>next,earned=progress[id-1],level=stages[id];
   item.className='tile'+(id===next&&!earned?' current':'');
   item.disabled=closed;
   item.setAttribute('aria-label','Уровень '+id+'. '+level.name+(closed?', закрыт':', звёзд '+earned));
   item.append(scene(id,160,76,76,true));
   let rank=closed?lock:'<span class="medals">'+'★'.repeat(earned)+'<span class="dim">'+'★'.repeat(3-earned)+'</span></span>';
-  item.insertAdjacentHTML('beforeend','<strong>0'+id+'</strong><div class="name">'+level.name+rank+'</div><small>'+(closed?'Пройди уровень '+(id-1):level.tag)+'</small>');
-  item.onclick=()=>brief(id);grid.append(item)
+  item.insertAdjacentHTML('beforeend','<strong>'+numberOf(id)+'</strong><div class="name">'+level.name+rank+'</div><small>'+(closed?'Пройди уровень '+(id-1):level.tag)+'</small>');
+  item.onclick=()=>{if(!turning)brief(id)};grid.append(item)
  }
 }
+async function turnPage(to){
+ if(turning||mode!=='map'||to===mapPage||to<0||to>1)return;
+ const direction=to>mapPage?1:-1, motion=grid.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ turning=true;
+ const flip=async entering=>{
+   const side=direction*(entering?-1:1),hinge=side===1?'left center':'right center';
+   const frames=[{transform:'rotateY(0deg)',transformOrigin:hinge,filter:'brightness(1)'},{transform:'rotateY('+(-side*87)+'deg)',transformOrigin:hinge,filter:'brightness(.43)'}];
+   if(entering)frames.reverse();
+   await grid.animate(frames,{duration:195,easing:entering?'ease-out':'ease-in'}).finished.catch(()=>{})
+ };
+ try{
+   if(motion)await flip(false);
+   if(mode!=='map')return;
+   mapPage=to;cards();
+   if(motion)await flip(true)
+ }finally{turning=false}
+}
+previousPage.onclick=()=>turnPage(0);nextPage.onclick=()=>turnPage(1);
 function rebuild(){
  let save=seed;
  views.clear();
@@ -1743,11 +2028,13 @@ function rebuild(){
  seed=save;
 }
 function levels(){
+ if(stage)mapPage=stage>pageSize?1:0;
+ else if(mode==='home')mapPage=nextStage()>pageSize?1:0;
  mode='map';stage=0;dist=notice=0;held='';rebuild();cards();ui();mapEl.scrollTop=0
 }
 function brief(id){
  if(!stages[id]||id>nextStage())return;
- stage=id;mode='brief';notice=0;dist=0;held='';rebuild();ui()
+ mapPage=id>pageSize?1:0;stage=id;mode='brief';notice=0;dist=0;held='';rebuild();ui()
 }
 function fishMeter(){
  if(!shieldOK())return fishIcon+eaten;
@@ -1783,12 +2070,12 @@ function ui(){
  }else if(!result.hidden){
    $('controls').append(act);
    let name=stage?stages[stage].name:'Бесконечный бег';
-   $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень 0'+stage:'∞';
-   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(heroName()+' дома!'):'Уровень пройден'):fell?'Падение с крыши':'Забег окончен';
+   $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень '+numberOf(stage):'∞';
+   $('heading').textContent=ready?name:paused?'Пауза':win?(stage===lastStage?'Мир пройден!':stage===6?(heroName()+' дома!'):'Уровень пройден'):fell?'Падение с крыши':'Забег окончен';
    $('summaryText').textContent=ready?stages[stage].intro:paused?name+' · '+floor(dist/10)+' м':(record?'Новый рекорд!  ':'')+floor(dist/10)+' м  ·  Рыбок '+eaten+(stage?' из '+collected:'  ·  Рекорд '+best+' м');
-   $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'10 рыбок дают щит от одной совы. В запасе до двух щитов. Сердечко возвращает жизнь.'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
+   $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'10 рыбок дают щит от одной совы. В запасе до двух щитов. Сердечко возвращает жизнь.'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===lastStage?'Пройдено 12 уровней  ·  ★ '+score()+' / '+lastStage*3:'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
    if(!stage&&!paused)$('note').innerHTML='<span class="aqua">'+rareIcon+'+'+catchCount+' за забег · Корм в запасе '+food+'</span>'+(!closetSaved?' · До закрытия вкладки':'');
-   act.innerHTML=triangle+(ready?'Начать':paused?'Продолжить':win&&stage<6?'Дальше':'Ещё раз')
+   act.innerHTML=triangle+(ready?'Начать':paused?'Продолжить':win&&stage<lastStage?'Дальше':'Ещё раз')
  }
  if(active&&canvas.focus){canvas.tabIndex=-1;canvas.focus({preventScroll:true})}
  hud()
@@ -1945,8 +2232,54 @@ function appendRoof(){
  if(rest&&random()<.68)rewards(start+w*.57,y-12,true)
 }
 function ensureWorld(){if(!stage&&platforms.length)while(platforms.at(-1).x+platforms.at(-1).w<dist+W+200)appendRoof()}
+// Author routes in seconds from takeoff. ! shortens the landing before a
+// double jump. +/- are 42-pixel terraces. Fish trace the two ballistic arcs.
+function journeyCourse(s,v){
+ const tokens=s.route.split(' ');
+ let t=1.93,level=0,p=platforms[0];
+ p.base=p.y=p.level=0;
+ for(const [i,token] of tokens.entries()){
+   const kind=token[0],fast=token.endsWith('!'),up=kind==='+',down=kind==='-';
+   const wide=up||kind==='D',gap=wide||down||kind==='g',flat=kind==='o'||kind==='G';
+   const take=round(t*v),y=p.y,second=up?.365:.405;
+   let ev={k:wide?'D':gap?'g':flat?kind:'p',x:take,y,v};
+   if(gap){
+     const edge=take+round(v*(wide?.15:down?.17:.16));
+     const end=take+round(v*(up?.755:wide?1.08:down?.73:.565));
+     ev.edge=edge;ev.x=(edge+end)/2;ev.climb=up;if(wide)ev.second=second;
+     p.w=edge-p.x;
+     level+=Number(up)-Number(down);
+     const height=-floorStep*level;
+     p={x:end,w:0,y:height,base:height,level,n:p.n+1,wide,climb:up};
+     platforms.push(p)
+   }else{
+     ev.kind=kind==='G'?'gate':kind==='o'?'owl':'pipe';
+     ev.floor=p;ev.h=flat?0:kind==='s'?25:kind==='c'?20:23;
+     ev.style=kind==='s'?'spike':kind==='c'?'crate':'chimney';
+     if(!flat)ev.x+=round(v*.36)
+   }
+   if(flat){
+     for(let j=-2;j<=2;j++)golds.push({x:take+j*18,y:y-11})
+   }else{
+     ev.launch=take;
+     const count=wide?7:down?5:4,span=up?.83:wide?1.06:down?.81:.62;
+     for(let j=0;j<count;j++){
+       let dt=.065+(span-.065)*j/(count-1);
+       const a=wide?min(dt,second):dt,b=dt-a;
+       golds.push({x:take+round(dt*v),y:y-11-180*a-165*b+gravity*(a*a+b*b)/2})
+     }
+   }
+   points.push(ev);
+   const rest=[.055,.13,.02,.085][i%4]+(12-stage)*.013;
+   t+=fast?.915+(12-stage)*.012:(flat?.72:up?1.26:wide?1.48:down?1.135:1.00)+rest;
+   if(['o','G'].includes(tokens[i+1]))t+=.13
+ }
+ finish=round((t+.75)*v/10)*10;
+ p.w=finish-p.x+160;collected=golds.length
+}
 function course(){
  const s=stages[stage],v=s.speed;velocity=v;
+ if(stage>pageSize)return journeyCourse(s,v);
  let x=v*2.35,previous='',n=0;
  let first=platforms[0];first.y=first.base=0;first.n=1;
  const arc=(mid,y,wide=false)=>{
@@ -2012,8 +2345,8 @@ function action(){
    return
  }
  if(mode==='home'){levels();return}
- if(mode==='map'){brief(nextStage());return}
- if(mode==='win'&&stage<6){brief(stage+1);return}
+ if(mode==='map'){if(!turning)brief(selectOnPage());return}
+ if(mode==='win'&&stage<lastStage){brief(stage+1);return}
  if(mode==='over'||mode==='win'||mode==='brief'){start();return}
  if(mode==='pause'){mode='play';ui();audioInit();return}
  if(held){held='';toast.hidden=true}
@@ -2120,7 +2453,7 @@ function hit(fall,gate=false,kind='',target=null){
 function victory(){
  dist=finish;mode='win';tip=1+Number(hearts===3)+Number(eaten>=collected*.7);
  progress[stage-1]=max(progress[stage-1],tip);
- try{localStorage.setItem('tommyStory1',JSON.stringify(progress))}catch{storageOK=false}
+ try{const page=stage>pageSize?1:0;localStorage.setItem('tommyStory'+(page+1),JSON.stringify(progress.slice(page*pageSize,(page+1)*pageSize)))}catch{storageOK=false}
  beep(530,1440,.45);ui()
 }
 function update(dt){
@@ -2182,7 +2515,7 @@ function update(dt){
 
  }
  // Camera tracks the landed roof, never the jump or a fall.
- if(!stage)cameraY+=(cat.level*25-cameraY)*(1-Math.exp(-dt*5));
+ if(!stage||stage>pageSize)cameraY+=(cat.level*25-cameraY)*(1-Math.exp(-dt*5));
  if(winter&&cat.ground&&!wasGrounded)burst(-3,cat.y-2,'#e6fcff',6);
  if(!cat.ground&&cat.grace>0){cat.grace-=dt;if(cat.grace<=0)cat.jumps=max(1,cat.jumps)}
  // Allow lower landings and edge grace before starting the fall.
@@ -2192,7 +2525,7 @@ function update(dt){
      if(cat.grace<=0&&cat.y>max(cat.lastRoofY,target.y)+(stage?1:0)){
        hit(true,false,'',target);return
      }
-   }else if(stage&&cat.y>26){hit(true);return}
+   }else if(stage&&cat.y>(stage>pageSize?max(cat.lastRoofY,target?.y??0):0)+26){hit(true);return}
  }
  for(let f of golds)if(!f.taken&&abs(f.x-dist)<15&&abs(cat.y-10-f.y)<17){
    f.taken=true;
@@ -2275,7 +2608,12 @@ document.addEventListener('keydown',e=>{
    if(mode==='map')$('homeBtn').click();else if(mode==='play')pause();else if(mode==='pause')action();else if(mode!=='home')levels();return
  }
  if(keyCode==='KeyP'){if(mode==='pause')action();else pause();return}
- if(mode==='map'&&/^Digit[1-6]$/.test(e.code))brief(+e.key);
+ if(mode==='map'){
+   if(keyCode==='ArrowLeft'||keyCode==='ArrowRight'){
+     e.preventDefault();turnPage(mapPage+(keyCode==='ArrowLeft'?-1:1));return
+   }
+   if(!turning&&/^Digit[1-6]$/.test(e.code))brief(pageSize*mapPage+Number(e.code.slice(-1)))
+ }
  if(['Space','ArrowUp','KeyW','Enter'].includes(keyCode)){
    if(document.activeElement.tagName==='BUTTON'&&(keyCode==='Enter'||(mode!=='play'&&keyCode==='Space')))return;
    e.preventDefault();action()
@@ -2368,9 +2706,14 @@ function draw(){
   for(let ev of points){
     let x=ev.x-dist+X;if(x<-110||x>W+120)continue;
     if(ev.kind)hazard(ev,x,Y+ev.floor.y);
+    if(ev.launch!==undefined&&ev.k!=='D'){
+      const mx=X+ev.launch-dist,my=Y+ev.y-4;
+      rect(mx-5,my,11,2,'#2d1836');rect(mx-4,my,9,1,'#ffca53');
+      for(let k=0;k<4;k++)rect(mx-k,my-6+k,2*k+1,1,'#ffe38a')
+    }
     if(ev.k==='D'){
-     for(let t of [-.15,.29]){
-      let pos=X+ev.edge+(ev.v||velocity)*t-dist,yy=Y+ev.y-(t<0?5:41)+sin(clock*5)*1.4;
+     for(let t of [-.15,ev.second?ev.second-.15:.29]){
+      let pos=X+ev.edge+(ev.v||velocity)*t-dist,yy=Y+ev.y-(t<0?5:ev.second?30:41)+sin(clock*5)*1.4;
       glow(pos,yy,13,'#32fff9df');
       for(let i=0;i<5;i++){rect(pos-i,yy+i,2,2,'#96ffff');rect(pos+i,yy+i,2,2,'#96ffff')}
      }
