@@ -86,6 +86,10 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
  #trail{top:54px;font-size:13px;padding:4px 9px}
  #trail:not([hidden])+#toast{top:86px;font-size:13px}
 }
+#escapeHint{position:absolute;top:32%;left:50%;transform:translateX(-50%);background:#161837f5;color:#a5fff6;box-shadow:0 0 0 3px #11122c,inset 0 0 0 2px #62b9c5,0 6px #11122c;text-align:center;white-space:nowrap;padding:12px 20px 15px;font-size:clamp(17px,2vw,24px);pointer-events:none}
+#escapeHint small{display:block;color:#fff9dd;font-size:.82em;margin-top:4px}
+#escapeHint i{position:absolute;left:2px;bottom:2px;width:calc(100% - 4px);height:5px;background:#ffcd58;transform-origin:left}
+@media(max-height:480px){#escapeHint{top:25%;padding:7px 16px 10px;font-size:15px}}
 #toast em{display:block;font-size:.85em;color:#fff5e1;font-style:normal}
 #fishCount{margin-left:0}#stats .ability{color:#77fff0}
 #homeActions{position:absolute;inset:0;pointer-events:none}
@@ -310,6 +314,7 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
  </div>
 </div>
 <div id="trail" role="status" hidden></div>
+<div id="escapeHint" hidden role="status">Второй прыжок!<small id="escapeKey"></small><i id="escapeBar"></i></div>
 <div id="toast" role="status" hidden></div>
 <section id="map" hidden>
 <div id="book">
@@ -1609,6 +1614,7 @@ const stages=[null,
 ];
 const mapEl=$('map'),grid=$('grid'),result=$('result'),meter=$('meter'),fill=$('fill');
 const touch=matchMedia('(pointer:coarse)').matches,verb=touch?'Коснись экрана':'Нажми пробел или кликни мышью';
+$('escapeKey').textContent=touch?'Коснись экрана, чтобы выбраться':'Нажми пробел или кликни';
 let stage=0,finish=Infinity,collected=0,points=[],progress=[0,0,0,0,0,0],tip=0,held='',time=0,guide=0,storageOK=true;
 try{let saves=JSON.parse(localStorage.getItem('tommyStory1'));if(Array.isArray(saves)&&saves.length===6&&saves.every(v=>Number.isInteger(v)&&v>=0&&v<=3))progress=saves}catch{storageOK=false}
 const score=()=>progress.reduce((a,b)=>a+b,0);
@@ -1787,6 +1793,7 @@ function ui(){
  stats.hidden=ready||win;
  meter.hidden=!stage||!(active||paused);
  $('pause').hidden=!active||fell;
+ $('escapeHint').hidden=!active||!canEscape();
  winterButton.hidden=!home;
  $('bar').className=home&&winter?'holiday':'';
  toast.hidden=!active||fell||(!held&&notice<=0);
@@ -1831,7 +1838,35 @@ const atTop=(topPace**2-initialPace**2)/(2*acceleration);
 const paceAt=x=>min(topPace,Math.sqrt(initialPace**2+2*acceleration*x));
 const runSeconds=x=>(paceAt(x)-initialPace)/acceleration+max(0,x-atTop)/topPace;
 let untilFood=0,previousObstacle='',tier=0,fell=false,fallTime=0;
-const fallDuration=1.5;
+const fallDuration=1.5,escapeWindow=1;
+const canEscape=()=>fell&&!stage&&cat.jumps<2&&fallTime<escapeWindow&&hearts>0;
+// Before timeout the cat is still in play. Keep the same visual depth
+// on the first frame of the escape jump, including the camera offset.
+const dropDepth=t=>9*t+18*t*t;
+const dropScroll=t=>9*t*t;
+function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
+function escapePit(){
+ const roof=dropTarget();
+ cat.y+=dropDepth(fallTime);
+ cat.scroll=dropScroll(fallTime);
+ fell=false;fallTime=0;cat.jumps=2;cat.ground=false;cat.ride=null;
+ cat.queue=cat.grace=0;
+ // Reach a normal second-jump apex above the landing surface. Match the
+ // horizontal run to the arc so even a short gap leaves room to jump again.
+ const impulse=Math.sqrt(165*165+2*482*max(0,cat.y-roof.y));
+ const flight=(impulse+Math.sqrt(max(0,impulse**2-2*482*(cat.y-roof.y))))/482;
+ cat.v=-impulse;
+ cat.escapeSpeed=max(velocity*.12,roof.x-dist+velocity*.16)/flight;
+ burst(0,cat.y,'#67fff9',19);beep(390,1020,.24,'triangle',.12);
+ ui()
+}
+function saveRecord(){
+ const meters=floor(dist/10);record=meters>best;best=max(best,meters);
+ try{localStorage.setItem('tommyHigh2',best)}catch{}
+}
+function commitFall(){
+ hearts=0;bubble=false;charge=protection=0;clearRoute();saveRecord();ui()
+}
 let route=null,lastLength=0;
 function clearRoute(){
  if(route)for(const mark of route.marks)delete mark.token;
@@ -1978,7 +2013,7 @@ function course(){
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
  mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=false;velocity=initialPace;hearts=3;tier=0;fell=false;fallTime=0;route=null;previousObstacle='';held='';finish=Infinity;
- cat={y:0,v:0,lastRoofY:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
+ cat={y:0,v:0,lastRoofY:0,scroll:0,escapeSpeed:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
@@ -1986,14 +2021,15 @@ function start(){
    let first=rand(120,164);
    golds.push({x:first-23,y:-27},{x:first,y:-41,rare:true},{x:first+23,y:-27});
    platforms[0].w+=rand(-10,40);
-   ensureWorld();say('Прыгай за кормом! Падение — конец забега',2.1);
+   ensureWorld();say('Падаешь? Используй второй прыжок!',2.1);
    toast.innerHTML+='<em>10 рыбок дают щит от одной совы</em>'
  }
  ui();beep(340,780,.22)
 }
 function pause(){if(mode!=='play'||fell)return;mode='pause';ui()}
 function action(){
- if(mode==='skins'||(mode==='play'&&fell))return;
+ if(mode==='skins')return;
+ if(mode==='play'&&fell){if(canEscape())escapePit();return}
  if(mode==='home'){levels();return}
  if(mode==='map'){brief(nextStage());return}
  if(mode==='win'&&stage<6){brief(stage+1);return}
@@ -2004,6 +2040,10 @@ function action(){
 }
 function jump(){
  if(!cat.queue||cat.jumps>=(doubleOK()?2:1))return;
+ // Accept a tap just before the slow-motion prompt, too.
+ if(!stage&&!cat.ground&&cat.jumps===1&&cat.v>0&&cat.y>cat.lastRoofY+1){
+   escapePit();return
+ }
  cat.jumps++;cat.queue=cat.grace=0;cat.v=cat.jumps===1?-180:-165;cat.ground=false;cat.ride=null;
  burst(0,cat.y,cat.jumps===2?'#67fff9':'#d1faff',cat.jumps===2?14:6);beep(cat.jumps===1?260:390,810,.18,'triangle',.11)
 }
@@ -2013,9 +2053,15 @@ function finishRun(){
 function hit(fall,gate=false,kind=''){
  const safe=bubble&&(stage!==0||kind==='owl');
  if(fall&&!stage){
-   fell=true;fallTime=0;hearts=0;bubble=false;charge=protection=flash=notice=cat.queue=0;
-   particles=[];clearRoute();
-   beep(420,55,1.25,'triangle',.11)
+   fell=true;fallTime=flash=notice=cat.queue=0;
+   particles=[];cat.escapeSpeed=cat.scroll=0;
+   if(canEscape()){
+     $('escapeBar').style.transform='scaleX(1)';
+     ui();beep(630,320,.22,'triangle',.10)
+   }else{
+     commitFall();beep(420,55,1.25,'triangle',.11)
+   }
+   return
  }else if(protection<=0||gate){
    if(safe){
      bubble=false;charge=0;
@@ -2032,9 +2078,8 @@ function hit(fall,gate=false,kind=''){
    flash=.18;beep(safe?840:200,safe?360:40,.3,safe?'sine':'sawtooth',.06);burst(0,cat.y-11,safe?'#72ffff':'#ff9361',16)
  }
  if(hearts<=0){
-   if(!stage){let meters=floor(dist/10);record=meters>best;best=max(best,meters);
-     try{localStorage.setItem('tommyHigh2',best)}catch{}}
-   if(fell)ui();else finishRun();
+   if(!stage)saveRecord();
+   finishRun();
    return
  }
  protection=stage?.56:.74;
@@ -2051,8 +2096,13 @@ function victory(){
 }
 function update(dt){
  if(fell){
-   // Only animate the fall. The distance and the result are already final.
+   // Freeze the course while the player decides. Commit the loss only once.
    fallTime=min(fallDuration,fallTime+dt);
+   if(hearts>0){
+     if(fallTime>=escapeWindow-1e-8){
+       fallTime=max(fallTime,escapeWindow);commitFall();beep(260,55,.45,'triangle',.1)
+     }else $('escapeBar').style.transform='scaleX('+(1-fallTime/escapeWindow)+')'
+   }
    if(fallTime>=fallDuration-1e-8)finishRun();
    return
  }
@@ -2064,7 +2114,8 @@ function update(dt){
    if(rank>tier){tier=rank;say('Темп '+(tier+1)+' из 5 · Быстрее!',1.15)}
    while(points.length&&points[0].x<dist-X-130)points.shift()
  }
- dist+=velocity*dt;ensureWorld();
+ dist+=(cat.escapeSpeed||velocity)*dt;
+ cat.scroll=max(0,cat.scroll-dt*32);ensureWorld();
  if(platforms[0].x+platforms[0].w<dist-X-30)platforms.shift();
  protection=max(0,protection-dt);flash=max(0,flash-dt);
  if(notice>0&&(notice-=dt)<=0)toast.hidden=true;
@@ -2077,15 +2128,14 @@ function update(dt){
  cat.v+=482*dt;cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
  for(let p of platforms){
    if(dist<p.x-5||dist>p.x+p.w+5)continue;
-   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.ground=true;cat.ride=p;cat.v=cat.jumps=0;cat.grace=.075}
+   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.escapeSpeed=cat.scroll=0;cat.grace=.075}
 
  }
  if(winter&&cat.ground&&!wasGrounded)burst(-3,cat.y-2,'#e6fcff',6);
  if(!cat.ground&&cat.grace>0){cat.grace-=dt;if(cat.grace<=0)cat.jumps=max(1,cat.jumps)}
- // Allow a lower landing and the normal edge grace. Below both roof
- // edges the endless run ends, even while invulnerable or shielded.
+ // Allow lower landings and edge grace before starting the fall.
  if(!stage&&!cat.ground&&cat.v>0){
-   const target=platforms.find(p=>p.x+p.w+5>=dist);
+   const target=dropTarget();
    if(cat.y>max(cat.lastRoofY,target.y)+6){hit(true);return}
  }else if(stage&&cat.y>26){hit(true);if(mode==='over')return}
  for(let f of golds)if(!f.taken&&!f.token&&abs(f.x-dist)<15&&abs(cat.y-10-f.y)<17){
@@ -2165,7 +2215,13 @@ window.addEventListener('blur',pause);
 window.addEventListener('resize',resize);
 function drawDrop(u){
  // The camera follows part of the fall before the cat leaves the frame.
- const x=X+5*sin(PI*u),y=Y+cat.y+(H-Y+47)*(.23*u+.77*u*u);
+ const late=max(0,(fallTime-escapeWindow)/(fallDuration-escapeWindow));
+ const x=X,y=Y+cat.y+dropDepth(fallTime)-dropScroll(fallTime)+(H-Y+22)*late*late;
+ if(canEscape()){
+   glow(x,y-9,23,'#42fff58a');
+   for(let j=0;j<2;j++)for(let i=-5;i<=5;i++)
+     rect(x+i,y-37+j*7+abs(i)+sin(12*clock)*1.5,1,2,'#abfff6')
+ }
  for(let k=0;k<9;k++){
    const xx=x+(k%2?1:-1)*(12+k%4*2);
    const yy=y-14-(k*13+u*120)%39;
@@ -2205,7 +2261,8 @@ function draw(){
   rect(0,H*.88,W,H*.12,'#11122d77')
  }else{
   const falling=fell&&mode==='play',u=falling?fallTime/fallDuration:0;
-  const roofLine=Y-round(96*(fell&&mode==='over'?1:u*u));
+  const late=max(0,(fallTime-escapeWindow)/(fallDuration-escapeWindow));
+  const roofLine=Y-round(fell?dropScroll(fallTime)+76*late*late:cat.scroll||0);
   for(let p of platforms){
    let x=p.x-dist+X;
    if(x>W+4||x+p.w<0)continue;
@@ -2225,8 +2282,8 @@ function draw(){
   }
   if(stage&&finish-dist+X<W+4)flag(finish-dist+X,Y+platforms.at(-1).y);
   for(let f of golds)if(!f.taken&&f.x-dist+X<W+10)(f.token==='heart'?drawLife:f.token?drawDiamond:f.rare?packet:gold)(f.x-dist+X,roofLine+f.y+sin(clock*4+f.x)*1.4);
-  if(bubble){
-   let x=X+1,y=round(Y+cat.y-11);
+  if(bubble&&!falling){
+   let x=X+1,y=round(roofLine+cat.y-11);
    if(stage){
      disc(x,y,18,'#77ffff77');disc(x,y,17,'#65baff33');star(x+11,y-13,'#c5ffff')
    }else{
@@ -2240,8 +2297,8 @@ function draw(){
   }
   if(winter&&cat.ground&&mode==='play')powder();
   if(falling)drawDrop(u);
-  else if(!fell&&(protection<=0||floor(clock*12)%2===0||mode!=='play'))drawCat(X,Y+cat.y-(winter&&cat.ground?3:1),1);
-  for(let p of particles)rect(X+p.x,Y+p.y,2,2,p.c);
+  else if(!fell&&(cat.escapeSpeed||protection<=0||floor(clock*12)%2===0||mode!=='play'))drawCat(X,roofLine+cat.y-(winter&&cat.ground?3:1),1);
+  for(let p of particles)rect(X+p.x,roofLine+p.y,2,2,p.c);
   if(flash>0&&mode==='play')rect(0,0,W,H,'#ff546a40');
  }
  if(!winter)for(let i=0;i<W/6;i++){
