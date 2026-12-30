@@ -1823,17 +1823,19 @@ let reserve=false,parry=0,cameraY=0;
 function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
 // Keep the failed gap fixed until landing or game over. A marked double
 // jump cannot be converted into a rescue by waiting or tapping repeatedly.
-const wallReach=18;
+const wallReach=18, rescueDepth=64; // World units below the landing roof, independent of screen size.
 function escapePit(){
  const roof=cat.pitRoof;
  if(!fell||!cat.canRescue||!roof||roof.wide||roof.climb)return;
+ const depth=max(0,cat.y-roof.y);
+ if(depth>rescueDepth)return;
  cat.canRescue=false;
  cat.pitRoof=null;
  fell=false;pitTaps=0;cat.jumps=2;cat.ground=false;cat.ride=null;
  cat.queue=cat.grace=0;
- // Leave enough air time after clearing the lip, even from a deep fall
- // against the wall. Horizontal movement resumes only above the roof.
- let flight=max(.24,runSeconds(roof.x)-runSeconds(dist)+.18);
+ // Give the upward push time even when the wall is already beside the cat.
+ // A lower apex keeps the recovery close to the edge of the roof.
+ let flight=max(.42+.003*depth,runSeconds(roof.x)-runSeconds(dist)+.18);
  // A late tap on a narrow gap may put us close to the first obstacle.
  // Land before its near edge without moving the obstacle or granting immunity.
  const first=points.find(e=>e.floor===roof&&e.kind==='pipe'&&!e.spent);
@@ -1841,7 +1843,7 @@ function escapePit(){
    const untilHit=runSeconds(first.x-14)-runSeconds(dist);
    flight=min(flight,max(.135,untilHit-.16))
  }
- const rise=Math.sqrt(max(0,cat.y-roof.y)+28),descent=Math.sqrt(28);
+ const clearance=16, rise=Math.sqrt(depth+clearance),descent=Math.sqrt(clearance);
  const crossing=(wallReach+4)/paceAt(dist);
  flight=max(flight,crossing*(rise+descent)/(2*descent));
  const scale=(rise+descent)/flight;
@@ -2029,6 +2031,9 @@ function stepDrop(dt){
  // Falling cannot update the runner, scenery position or platform selection.
  cat.v+=gravity*dt;cat.y+=cat.v*dt;
  cat.dropOffset=cat.dropShift*min(1,(cat.y-cat.dropStart)/13);
+ if(cat.canRescue&&cat.y>cat.pitRoof.y+rescueDepth){
+   cat.canRescue=false;pitTaps=0
+ }
  if(Y+round(cameraY)+cat.y-30>=H){
    hearts=pitTaps=charge=protection=0;bubble=reserve=cat.canRescue=false;
    if(!stage)saveRecord();
