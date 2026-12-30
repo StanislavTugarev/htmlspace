@@ -76,6 +76,16 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 #meter div{background:#ffcf60;height:100%;position:relative;box-shadow:inset 0 2px #fff6bd}
 #meter div:after{content:'';position:absolute;right:-3px;background:white;width:5px;top:-2px;height:11px}
 #toast{font-size:clamp(16px,1.7vw,22px);line-height:1.4;top:max(18%,96px);max-width:90%;padding:9px 16px;background:#141432e6;box-shadow:0 0 0 2px #a593cb77;text-wrap:balance}
+#trail{position:absolute;top:calc(max(18px,env(safe-area-inset-top)) + 52px);left:4%;display:flex;align-items:center;gap:10px;color:#ffdfec;font-size:15px;background:#161534ed;padding:6px 11px;box-shadow:inset 0 0 0 2px #92597c,0 3px #100e26;pointer-events:none}
+#trail i{display:block;width:10px;height:10px;transform:rotate(45deg);border:2px solid #c487ab;background:#392641}
+#trail .done{background:#ff5584;border-color:#ffadbe}
+#trail .target{border-color:#fff1dc;box-shadow:0 0 7px #ff7195}
+#trail svg{width:17px;height:17px}
+#trail:not([hidden])+#toast{top:max(20%,calc(max(18px,env(safe-area-inset-top)) + 94px))}
+@media(max-height:520px){
+ #trail{top:54px;font-size:13px;padding:4px 9px}
+ #trail:not([hidden])+#toast{top:86px;font-size:13px}
+}
 #toast em{display:block;font-size:.85em;color:#fff5e1;font-style:normal}
 #fishCount{margin-left:0}#stats .ability{color:#77fff0}
 #homeActions{position:absolute;inset:0;pointer-events:none}
@@ -299,6 +309,7 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
   <div id="quick"></div><button id="dress" class="secondary"></button>
  </div>
 </div>
+<div id="trail" role="status" hidden></div>
 <div id="toast" role="status" hidden></div>
 <section id="map" hidden>
 <div id="book">
@@ -1378,6 +1389,17 @@ const lifeSprite=[
  '......#s#......',
  '.......#.......'
 ];
+function drawDiamond(x,y){
+ glow(x,y,16+2*sin(clock*7),'#ff368ece');
+ for(let j=-8;j<=8;j++){
+   const r=8-abs(j);
+   rect(x-r,y+j,2*r+1,1,'#281638');
+   if(r>=2)rect(x-r+2,y+j,2*r-3,1,j<=0?'#ff94bd':'#ff3878');
+   if(r>=4)rect(x-r+4,y+j,2*r-7,1,'#af215b')
+ }
+ star(x-2,y-2,'#fff9eb',2);
+ star(x+8,y-5+sin(clock*6),'#ffdeeb',1)
+}
 function drawLife(x,y){
  const pulse=sin(clock*6);
  glow(x,y,21+2*pulse,'#ff446aaa');
@@ -1733,12 +1755,25 @@ function brief(id){
  if(!stages[id]||id>nextStage())return;
  stage=id;mode='brief';notice=0;dist=0;held='';rebuild();ui()
 }
+function trailHud(){
+ const el=$('trail');
+ el.hidden=!route||mode!=='play'||!!stage||fell;
+ if(el.hidden)return;
+ const n=route.marks.length;
+ const key=route.index+'/'+n;
+ if(el.progressKey===key)return;
+ el.progressKey=key;
+ let icons='';
+ for(let i=0;i<n-1;i++)icons+='<i class="'+(i<route.index?'done':i===route.index?'target':'')+'"></i>';
+ el.innerHTML='Маршрут '+key+icons+heart(route.index===n-1?'#ff5676':'#b7809a');
+}
 function hud(){
+ trailHud();
  if(mode==='map'||mode==='skins')return;
  let s=mode==='home'?cup+'<span>Рекорд  '+best+' м</span><span class="aqua" title="Корм для скинов">'+rareIcon+food+'</span>':
  '<span id="life">'+[1,2,3].map(i=>heart(i<=hearts?'#ff546b':'#55517a')).join('')+'</span>'+
  (stage?'<span class="num">'+stage+'<span class="longName"> · '+stages[stage].name+'</span></span>':'')+
- '<span>'+floor(dist/10)+' м</span><span id="fishCount">'+fishIcon+(shieldOK()?(bubble?'<span class="ability">Щит</span>':charge+'/10'):eaten)+'</span>'+(!stage?'<span class="aqua">'+rareIcon+food+'</span><span class="rank">Темп '+(tier+1)+'/5</span>':'');
+ '<span>'+floor(dist/10)+' м</span><span id="fishCount">'+fishIcon+(shieldOK()?(bubble?'<span class="ability">'+(stage?'Щит':'От сов')+'</span>':charge+'/10'):eaten)+'</span>'+(!stage?'<span class="aqua">'+rareIcon+food+'</span><span class="rank">Темп '+(tier+1)+'/5</span>':'');
  if(oldHud!==s){stats.innerHTML=s;oldHud=s}
  if(stage)fill.style.width=min(100,100*dist/finish)+'%'
 }
@@ -1751,10 +1786,10 @@ function ui(){
  $('bar').hidden=map||gallery;
  stats.hidden=ready||win;
  meter.hidden=!stage||!(active||paused);
- $('pause').hidden=!active;
+ $('pause').hidden=!active||fell;
  winterButton.hidden=!home;
  $('bar').className=home&&winter?'holiday':'';
- toast.hidden=!active||(!held&&notice<=0);
+ toast.hidden=!active||fell||(!held&&notice<=0);
  $('homeActions').hidden=!home;act.hidden=map||active;
  if(home){
    $('launch').insertBefore(act,$('runNow'));act.innerHTML=triangle+'Уровни';showing=worn;quickPanel()
@@ -1764,7 +1799,7 @@ function ui(){
    $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень 0'+stage:'∞';
    $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(heroName()+' дома!'):'Уровень пройден'):fell?'Падение с крыши':'Забег окончен';
    $('summaryText').textContent=ready?stages[stage].intro:paused?name+' · '+floor(dist/10)+' м':(record?'Новый рекорд!  ':'')+floor(dist/10)+' м  ·  Рыбок '+eaten+(stage?' из '+collected:'  ·  Рекорд '+best+' м');
-   $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'Темп '+(tier+1)+'/5 · Сердечко даёт одну жизнь, максимум 3. Щит не спасёт от падения.'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
+   $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'Собери розовые ромбы и сердце без урона. Щит защищает только от сов.'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
    if(!stage&&!paused)$('note').innerHTML='<span class="aqua">'+rareIcon+'+'+catchCount+' за забег · Корм в запасе '+food+'</span>'+(!closetSaved?' · До закрытия вкладки':'');
    act.innerHTML=triangle+(ready?'Начать':paused?'Продолжить':win&&stage<6?'Дальше':'Ещё раз')
  }
@@ -1795,7 +1830,50 @@ const topPace=202,initialPace=112,acceleration=1.4;
 const atTop=(topPace**2-initialPace**2)/(2*acceleration);
 const paceAt=x=>min(topPace,Math.sqrt(initialPace**2+2*acceleration*x));
 const runSeconds=x=>(paceAt(x)-initialPace)/acceleration+max(0,x-atTop)/topPace;
-let untilFood=0,previousObstacle='',tier=0,nextLifeAt=Infinity,fell=false;
+let untilFood=0,previousObstacle='',tier=0,fell=false,fallTime=0;
+const fallDuration=1.5;
+let route=null,lastLength=0;
+function clearRoute(){
+ if(route)for(const mark of route.marks)delete mark.token;
+ route=null
+}
+// Choose only reachable centres of existing jump arcs or clear running lanes.
+// Reserve food, keep the next route distinct and leave a lead-in after damage.
+function newRoute(){
+ clearRoute();
+ if(stage||fell||hearts<=0||hearts>=3)return;
+ const lengths=[3,4,5].filter(n=>n!==lastLength);
+ const n=lastLength=lengths[rand(0,lengths.length-1)];
+ const marks=[];
+ let after=runSeconds(dist)+2+random()*1.3,idx=0;
+ while(marks.length<n){
+   if(idx>=golds.length)appendRoof();
+   const f=golds[idx++];
+   if(!f.centre||f.rare||f.taken||runSeconds(f.x)<after)continue;
+   f.token=marks.length===n-1?'heart':'diamond';
+   marks.push(f);
+   after=runSeconds(f.x)+.82+random()*.58
+ }
+ route={marks,index:0}
+}
+function followRoute(){
+ if(!route)return;
+ const m=route.marks[route.index],dx=m.x-dist;
+ if(dx < -13){
+   say('Метка пропущена · Новый маршрут',1.3);
+   newRoute();return
+ }
+ if(abs(dx)>13||abs(cat.y-10-m.y)>12)return;
+ m.taken=true;
+ route.index++;
+ if(route.index<route.marks.length){
+   burst(dx,m.y,'#ff82bf',9);beep(620+route.index*105,1100+route.index*140,.15,'triangle',.10);
+   return
+ }
+ hearts=min(3,hearts+1);burst(dx,m.y,'#ff6686',16);
+ beep(620,1490,.28,'triangle',.14);say('+1 жизнь · '+hearts+' из 3',1.25);
+ newRoute()
+}
 function appendRoof(){
  const prev=platforms.at(-1),n=prev.n+1,edge=prev.x+prev.w;
  const v=paceAt(edge),difficulty=(v-initialPace)/(topPace-initialPace);
@@ -1842,18 +1920,11 @@ function appendRoof(){
    if(drop)untilFood=rand(2,4);
    const extras=random()>.36+difficulty*.44;
    if(extras)golds.push({x:x-19,y:yy+(flat?0:6)});
-   golds.push({x,y:yy,rare:drop});
+   golds.push({x,y:yy,rare:drop,centre:true});
    if(extras)golds.push({x:x+19,y:yy+(flat?0:6)})
  };
- // Put the heart on a required jump arc, never inside a hazard or on top
- // of food. A due food packet stays due for the next reward group.
- const prizeX=wide?edge+.55*v:mid,prizeY=prev.y-(wide?67:41);
- const arrival=runSeconds(prizeX);
  if(wide)golds.push({x:edge+.14*v,y:prev.y-39});
- if(arrival>=nextLifeAt){
-   golds.push({x:prizeX,y:prizeY,life:true});
-   nextLifeAt=arrival+rand(17,29)
- }else rewards(prizeX,prizeY);
+ rewards(wide?edge+.55*v:mid,prev.y-(wide?67:41));
  if(wide)golds.push({x:edge+.83*v,y:prev.y-40});
  for(const h of hazards){
    h.floor=p;points.push(h);
@@ -1906,23 +1977,23 @@ function course(){
 }
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
- mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=false;velocity=initialPace;hearts=3;tier=0;fell=false;previousObstacle='';held='';finish=Infinity;
+ mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=false;velocity=initialPace;hearts=3;tier=0;fell=false;fallTime=0;route=null;previousObstacle='';held='';finish=Infinity;
  cat={y:0,v:0,lastRoofY:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
-   untilFood=rand(1,2);nextLifeAt=rand(17,29);
+   untilFood=rand(1,2);
    let first=rand(120,164);
    golds.push({x:first-23,y:-27},{x:first,y:-41,rare:true},{x:first+23,y:-27});
    platforms[0].w+=rand(-10,40);
    ensureWorld();say('Прыгай за кормом! Падение — конец забега',2.1);
-   toast.innerHTML+='<em>Двойной прыжок · 10 рыбок дают щит</em>'
+   toast.innerHTML+='<em>10 рыбок дают щит от одной совы</em>'
  }
  ui();beep(340,780,.22)
 }
-function pause(){if(mode!=='play')return;mode='pause';ui()}
+function pause(){if(mode!=='play'||fell)return;mode='pause';ui()}
 function action(){
- if(mode==='skins')return;
+ if(mode==='skins'||(mode==='play'&&fell))return;
  if(mode==='home'){levels();return}
  if(mode==='map'){brief(nextStage());return}
  if(mode==='win'&&stage<6){brief(stage+1);return}
@@ -1936,19 +2007,35 @@ function jump(){
  cat.jumps++;cat.queue=cat.grace=0;cat.v=cat.jumps===1?-180:-165;cat.ground=false;cat.ride=null;
  burst(0,cat.y,cat.jumps===2?'#67fff9':'#d1faff',cat.jumps===2?14:6);beep(cat.jumps===1?260:390,810,.18,'triangle',.11)
 }
-function hit(fall,gate=false){
- const safe=bubble;
+function finishRun(){
+ mode='over';ui()
+}
+function hit(fall,gate=false,kind=''){
+ const safe=bubble&&(stage!==0||kind==='owl');
  if(fall&&!stage){
-   fell=true;hearts=0;bubble=false;charge=protection=0;
-   beep(310,48,.42,'triangle',.12)
+   fell=true;fallTime=0;hearts=0;bubble=false;charge=protection=flash=notice=cat.queue=0;
+   particles=[];clearRoute();
+   beep(420,55,1.25,'triangle',.11)
  }else if(protection<=0||gate){
-   if(bubble){bubble=false;charge=0;say('Щит спас '+heroName(true)+'!',1.15)}else{hearts--;if(gate)say('Для ворот нужен щит',1.2)}
+   if(safe){
+     bubble=false;charge=0;
+     say(stage?'Щит спас '+heroName(true)+'!':'Щит отразил сову!',1.15)
+   }else{
+     hearts--;
+     if(gate)say('Для ворот нужен щит',1.2);
+     if(!stage){
+       const retry=!!route;
+       newRoute();
+       if(route)say(retry?'−1 жизнь · Новый маршрут':'−1 жизнь · Собери ромбы и сердце',1.65)
+     }
+   }
    flash=.18;beep(safe?840:200,safe?360:40,.3,safe?'sine':'sawtooth',.06);burst(0,cat.y-11,safe?'#72ffff':'#ff9361',16)
  }
  if(hearts<=0){
-   mode='over';if(!stage){let meters=floor(dist/10);record=meters>best;best=max(best,meters);
-   try{localStorage.setItem('tommyHigh2',best)}catch{}}
-   ui();return
+   if(!stage){let meters=floor(dist/10);record=meters>best;best=max(best,meters);
+     try{localStorage.setItem('tommyHigh2',best)}catch{}}
+   if(fell)ui();else finishRun();
+   return
  }
  protection=stage?.56:.74;
  if(fall){
@@ -1963,6 +2050,12 @@ function victory(){
  beep(530,1440,.45);ui()
 }
 function update(dt){
+ if(fell){
+   // Only animate the fall. The distance and the result are already final.
+   fallTime=min(fallDuration,fallTime+dt);
+   if(fallTime>=fallDuration-1e-8)finishRun();
+   return
+ }
  if(held)return;
  time+=dt;
  if(!stage){
@@ -1995,17 +2088,8 @@ function update(dt){
    const target=platforms.find(p=>p.x+p.w+5>=dist);
    if(cat.y>max(cat.lastRoofY,target.y)+6){hit(true);return}
  }else if(stage&&cat.y>26){hit(true);if(mode==='over')return}
- for(let f of golds)if(!f.taken&&abs(f.x-dist)<15&&abs(cat.y-10-f.y)<17){
+ for(let f of golds)if(!f.taken&&!f.token&&abs(f.x-dist)<15&&abs(cat.y-10-f.y)<17){
    f.taken=true;
-   if(f.life&&!stage){
-     if(hearts<3){
-       hearts++;burst(f.x-dist,f.y,'#ff6686',16);
-       beep(620,1490,.28,'triangle',.14);say('+1 жизнь · '+hearts+' из 3',1.2)
-     }else{
-       burst(f.x-dist,f.y,'#ffc1ca',7);beep(720,900,.11);say('Все жизни на месте',.9)
-     }
-     continue
-   }
    if(f.rare&&!stage){
      food++;catchCount++;saveOutfits();burst(f.x-dist,f.y,'#6cffff',13);beep(1170,2040,.25,'triangle',.14);
      if(!closetSaved)say('Корм сохранён только в этой вкладке');
@@ -2014,16 +2098,17 @@ function update(dt){
      continue
    }
    eaten++;burst(f.x-dist,f.y,'#ffe977',7);beep(880,1340,.115);
-   if(shieldOK()&&!bubble&&++charge===10){bubble=true;beep(460,1860,.5);say(stage===4?'Щит готов! Беги сквозь разряд':'Щит активирован!',1.5)}
+   if(shieldOK()&&!bubble&&++charge===10){bubble=true;beep(460,1860,.5);say(!stage?'Щит от одной совы':stage===4?'Щит готов! Беги сквозь разряд':'Щит активирован!',1.5)}
  }
  for(let ev of points){
    if(!ev.kind||ev.spent||abs(dist-ev.x)>14)continue;
    if(ev.kind==='gate'){ev.spent=true;hit(false,true)}
    else if(protection<=0&&(ev.kind==='pipe'?cat.y>ev.floor.y-ev.h+2:cat.y-21<ev.floor.y-33&&cat.y>ev.floor.y-52)){
-     ev.spent=true;hit(false)
+     ev.spent=true;hit(false,false,ev.kind)
    }
    if(mode==='over')return
  }
+ if(!stage)followRoute();
  while(golds.length&&golds[0].x<dist-X-30)golds.shift();
  for(let p of particles){p.x+=(p.vx-velocity*.6)*dt;p.y+=p.vy*dt;p.vy+=210*dt;p.life-=dt}
  particles=particles.filter(p=>p.life>0);hud();
@@ -2078,6 +2163,17 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',pause);
 window.addEventListener('resize',resize);
+function drawDrop(u){
+ // The camera follows part of the fall before the cat leaves the frame.
+ const x=X+5*sin(PI*u),y=Y+cat.y+(H-Y+47)*(.23*u+.77*u*u);
+ for(let k=0;k<9;k++){
+   const xx=x+(k%2?1:-1)*(12+k%4*2);
+   const yy=y-14-(k*13+u*120)%39;
+   rect(xx,yy,1,3+u*8,'#d6eaffaa')
+ }
+ g.save();g.translate(round(x),round(y-11));
+ g.rotate(.18*sin(PI*u)+.38*u*u);drawCat(0,11,1);g.restore()
+}
 function draw(){
  if(mode==='skins'){paintPortrait();return}
  let home=mode==='home'||mode==='map'||mode==='brief';
@@ -2108,31 +2204,43 @@ function draw(){
   if(mode==='home'){title('ТОММИ',H*(H>=W?.225:winter?.198:.211),a);title('НА КРЫШАХ',H*(H>=W?.346:winter?.36:.373),b,true)}
   rect(0,H*.88,W,H*.12,'#11122d77')
  }else{
+  const falling=fell&&mode==='play',u=falling?fallTime/fallDuration:0;
+  const roofLine=Y-round(96*(fell&&mode==='over'?1:u*u));
   for(let p of platforms){
    let x=p.x-dist+X;
    if(x>W+4||x+p.w<0)continue;
-   surface(p,x,Y+p.y);
-   if(winter)snowcap(x,Y+p.y,p.w,p.n);
+   surface(p,x,roofLine+p.y);
+   if(winter)snowcap(x,roofLine+p.y,p.w,p.n);
   }
   for(let ev of points){
     let x=ev.x-dist+X;if(x<-110||x>W+120)continue;
-    if(ev.kind)hazard(ev,x,Y+ev.floor.y);
+    if(ev.kind)hazard(ev,x,roofLine+ev.floor.y);
     if(ev.k==='D'){
      for(let t of [-.15,.29]){
-      let pos=X+ev.edge+(ev.v||velocity)*t-dist,yy=Y+ev.y-(t<0?5:41)+sin(clock*5)*1.4;
+      let pos=X+ev.edge+(ev.v||velocity)*t-dist,yy=roofLine+ev.y-(t<0?5:41)+sin(clock*5)*1.4;
       glow(pos,yy,13,'#32fff9df');
       for(let i=0;i<5;i++){rect(pos-i,yy+i,2,2,'#96ffff');rect(pos+i,yy+i,2,2,'#96ffff')}
      }
     }
   }
   if(stage&&finish-dist+X<W+4)flag(finish-dist+X,Y+platforms.at(-1).y);
-  for(let f of golds)if(!f.taken&&f.x-dist+X<W+10)(f.life?drawLife:f.rare?packet:gold)(f.x-dist+X,Y+f.y+sin(clock*4+f.x)*1.4);
+  for(let f of golds)if(!f.taken&&f.x-dist+X<W+10)(f.token==='heart'?drawLife:f.token?drawDiamond:f.rare?packet:gold)(f.x-dist+X,roofLine+f.y+sin(clock*4+f.x)*1.4);
   if(bubble){
    let x=X+1,y=round(Y+cat.y-11);
-   disc(x,y,18,'#77ffff77');disc(x,y,17,'#65baff33');star(x+11,y-13,'#c5ffff')
+   if(stage){
+     disc(x,y,18,'#77ffff77');disc(x,y,17,'#65baff33');star(x+11,y-13,'#c5ffff')
+   }else{
+     // Cover the cat from above only. The ground hazards remain dangerous.
+     for(let k=-16;k<=16;k++){
+       const top=y-21+round(k*k/36);
+       rect(x+k,top,1,5,'#3fd5ff66');rect(x+k,top,1,1,'#86fff2')
+     }
+     star(x+round(11*sin(clock*3)),y-20,'#edffff',1)
+   }
   }
   if(winter&&cat.ground&&mode==='play')powder();
-  if(protection<=0||floor(clock*12)%2===0||mode!=='play')drawCat(X,Y+cat.y-(winter&&cat.ground?3:1),1);
+  if(falling)drawDrop(u);
+  else if(!fell&&(protection<=0||floor(clock*12)%2===0||mode!=='play'))drawCat(X,Y+cat.y-(winter&&cat.ground?3:1),1);
   for(let p of particles)rect(X+p.x,Y+p.y,2,2,p.c);
   if(flash>0&&mode==='play')rect(0,0,W,H,'#ff546a40');
  }
