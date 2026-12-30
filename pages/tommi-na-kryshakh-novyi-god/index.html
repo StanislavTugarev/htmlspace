@@ -1823,7 +1823,7 @@ let reserve=false,parry=0,cameraY=0;
 function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
 // Keep the failed gap fixed until landing or game over. A marked double
 // jump cannot be converted into a rescue by waiting or tapping repeatedly.
-const wallReach=18, rescueDepth=64; // World units below the landing roof, independent of screen size.
+const wallReach=18, rescueDepth=24; // World units below the landing roof, independent of screen size.
 function escapePit(){
  const roof=cat.pitRoof;
  if(!fell||!cat.canRescue||!roof||roof.wide||roof.climb)return;
