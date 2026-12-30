@@ -1825,12 +1825,17 @@ function roofEnd(p){return p.x+p.w+(stage?5:0)}
 function dropTarget(){return platforms.find(p=>roofEnd(p)>=dist)}
 // Keep the failed gap fixed until landing or game over. A marked double
 // jump cannot be converted into a rescue by waiting or tapping repeatedly.
-const wallReach=18, rescueDepth=24; // World units below the landing roof, independent of screen size.
+const wallReach=18, rescueSeconds=.30, rescueDepth=48;
+// Measure from the start of the fall so uneven roofs don't steal a tap.
+// Keep the available time close to 300 ms, with a hard limit on depth.
+function rescueExpired(){
+ return cat.dropAge>rescueSeconds+1e-8||cat.y-cat.dropStart>rescueDepth+1e-8
+}
 function escapePit(){
  const roof=cat.pitRoof;
  if(!fell||!cat.canRescue||!roof||roof.wide||roof.climb)return;
  const depth=max(0,cat.y-roof.y);
- if(depth>rescueDepth)return;
+ if(rescueExpired())return;
  cat.canRescue=false;
  cat.pitRoof=null;
  fell=false;pitTaps=0;cat.jumps=2;cat.ground=false;cat.ride=null;
@@ -1979,7 +1984,7 @@ function course(){
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
  mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=reserve=false;parry=cameraY=0;velocity=initialPace;hearts=3;tier=0;fell=false;pitTaps=0;previousObstacle='';held='';finish=Infinity;
- cat={y:0,v:0,level:0,pitRoof:null,canRescue:false,dropOffset:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
+ cat={y:0,v:0,level:0,stepDown:false,pitRoof:null,canRescue:false,dropOffset:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
@@ -2029,17 +2034,17 @@ function beginDrop(target){
  // Tuck the tail away from the take-off edge without scrolling the world.
  cat.dropShift=min(target.x-dist-wallReach,max(0,edge+21-dist));
  cat.dropOffset=0;
- // Start descending visibly even when a wall cancels an upward jump.
- cat.v=max(120,cat.v);cat.ground=false;cat.ride=null;
+ // Carry the exact running speed into the vertical fall without accelerating.
+ cat.stepDown=false;cat.v=velocity;cat.ground=false;cat.ride=null;
  fell=true;pitTaps=flash=notice=parry=cat.queue=cat.grace=cat.liftGravity=0;
  particles=[];held='';
  ui();beep(420,110,.46,'triangle',.10)
 }
 function stepDrop(dt){
  // Falling cannot update the runner, scenery position or platform selection.
- cat.dropAge+=dt;cat.v+=gravity*dt;cat.y+=cat.v*dt;
+ cat.dropAge+=dt;cat.y=cat.dropStart+cat.v*cat.dropAge;
  cat.dropOffset=cat.dropShift*min(1,(cat.y-cat.dropStart)/13);
- if(cat.canRescue&&cat.y>cat.pitRoof.y+rescueDepth){
+ if(cat.canRescue&&rescueExpired()){
    cat.canRescue=false;pitTaps=0
  }
  if(Y+round(cameraY)+cat.y-30>=H){
@@ -2115,11 +2120,13 @@ function update(dt){
    if(next.y-cat.y<floorStep){
      beginDrop(next);stepDrop(dt);return
    }
-   // A lower deck can still be reached by gravity. No air launch on the way.
-   cat.v=36;cat.grace=0;cat.jumps=2
+   // A lower deck may still catch the cat. Descend at the same pace here.
+   cat.stepDown=true;cat.grace=0;cat.jumps=2
  }
  let old=cat.y,wasGrounded=cat.ground;
- cat.v+=(cat.liftGravity||gravity)*dt;cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
+ if(cat.stepDown)cat.v=velocity;
+ else cat.v+=(cat.liftGravity||gravity)*dt;
+ cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
  // Sweep the front of the sprite against the next facade before pickups,
  // damage and the early return for free fall. A top landing wins at the lip.
  const wall=platforms.find(p=>p.x>fromX+5);
@@ -2134,7 +2141,7 @@ function update(dt){
  }
  for(let p of platforms){
    if(dist<p.x-5||dist>roofEnd(p))continue;
-   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.level=p.level||0;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=stage?.075:0}
+   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.level=p.level||0;cat.ground=true;cat.stepDown=false;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=stage?.075:0}
 
  }
  // Camera tracks the landed roof, never the jump or a fall.
