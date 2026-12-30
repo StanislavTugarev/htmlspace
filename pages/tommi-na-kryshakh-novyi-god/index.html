@@ -1836,6 +1836,11 @@ function escapePit(){
  if(!fell||!cat.canRescue||!roof||roof.wide||roof.climb)return;
  const depth=max(0,cat.y-roof.y);
  if(rescueExpired())return;
+ // Continue from the physical position reached in the gap. Keep the camera
+ // at its previous position, then ease it back to normal during the jump.
+ dist+=cat.dropOffset;
+ cat.cameraLead=cat.dropOffset;cat.catchupStart=cat.cameraLead;
+ cat.catchupAge=cat.dropOffset=0;
  cat.canRescue=false;
  cat.pitRoof=null;
  fell=false;pitTaps=0;cat.jumps=2;cat.ground=false;cat.ride=null;
@@ -1984,7 +1989,7 @@ function course(){
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
  mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=reserve=false;parry=cameraY=0;velocity=initialPace;hearts=3;tier=0;fell=false;pitTaps=0;previousObstacle='';held='';finish=Infinity;
- cat={y:0,v:0,level:0,stepDown:false,pitRoof:null,canRescue:false,dropOffset:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
+ cat={y:0,v:0,level:0,stepDown:false,pitRoof:null,canRescue:false,dropOffset:0,cameraLead:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
@@ -2024,17 +2029,17 @@ function finishRun(){
 }
 // Latch the gap once. A missed mandatory jump ends the run in either mode.
 function beginDrop(target){
- const left=platforms[platforms.indexOf(target)-1];
- const edge=left?left.x+left.w:dist-25;
  cat.pitRoof=target;
  // A jump buffered by mashing in midair cannot carry into a rescue.
  cat.canRescue=!stage&&!target.wide&&!target.climb&&!cat.queue;
  cat.dropAge=0;
  cat.dropStart=cat.y;
- // Tuck the tail away from the take-off edge without scrolling the world.
- cat.dropShift=min(target.x-dist-wallReach,max(0,edge+21-dist));
+ // The view stops following at the edge. Retain horizontal momentum in
+ // world coordinates, including on missed jumps far from the previous roof.
  cat.dropOffset=0;
- // Carry the exact running speed into the vertical fall without accelerating.
+ cat.dropLimit=max(0,target.x-wallReach-dist);
+ cat.dropVX=cat.dropLimit>0?velocity:0;
+ // Preserve the established vertical speed and rescue timing.
  cat.stepDown=false;cat.v=velocity;cat.ground=false;cat.ride=null;
  fell=true;pitTaps=flash=notice=parry=cat.queue=cat.grace=cat.liftGravity=0;
  particles=[];held='';
@@ -2043,7 +2048,13 @@ function beginDrop(target){
 function stepDrop(dt){
  // Falling cannot update the runner, scenery position or platform selection.
  cat.dropAge+=dt;cat.y=cat.dropStart+cat.v*cat.dropAge;
- cat.dropOffset=cat.dropShift*min(1,(cat.y-cat.dropStart)/13);
+ if(cat.dropVX>0){
+   // Light drag bends the trajectory toward the vertical. The facade
+   // cancels horizontal motion only, even if reached partway through a step.
+   const drag=.65,decay=Math.exp(-drag*dt);
+   cat.dropOffset=min(cat.dropLimit,cat.dropOffset+cat.dropVX*(1-decay)/drag);
+   cat.dropVX=cat.dropOffset>=cat.dropLimit?0:cat.dropVX*decay
+ }
  if(cat.canRescue&&rescueExpired()){
    cat.canRescue=false;pitTaps=0
  }
@@ -2095,7 +2106,11 @@ function victory(){
 function update(dt){
  if(fell){stepDrop(dt);return}
  if(held)return;
- if(cat.dropOffset)cat.dropOffset=max(0,cat.dropOffset-velocity*dt);
+ if(cat.cameraLead){
+   cat.catchupAge+=dt;
+   const t=min(1,cat.catchupAge/.4);
+   cat.cameraLead=cat.catchupStart*(1-t*t*(3-2*t))
+ }
  time+=dt;
  if(!stage){
    velocity=paceAt(dist);
@@ -2105,7 +2120,7 @@ function update(dt){
  }
  const fromX=dist;
  dist+=velocity*dt;ensureWorld();
- if(platforms[0].x+platforms[0].w<dist-X-30)platforms.shift();
+ if(platforms[0].x+platforms[0].w<dist-cat.cameraLead-X-30)platforms.shift();
  protection=max(0,protection-dt);flash=max(0,flash-dt);parry=max(0,parry-dt);
  if(notice>0&&(notice-=dt)<=0)toast.hidden=true;
  if(stage===2){
@@ -2248,19 +2263,19 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',pause);
 window.addEventListener('resize',resize);
 function drawDrop(u){
- const x=X+cat.dropOffset,y=Y+cat.y;
+ const x=X+cat.dropOffset,y=Y+cat.y,lean=cat.dropVX/cat.v;
  for(let k=0;k<9;k++){
-   const xx=x+(k%2?1:-1)*(12+k%4*2);
-   const yy=y-14-(k*13+u*120)%39;
-   rect(xx,yy,1,3+u*8,'#d6eaffaa')
+   const d=(k*13+u*120)%39;
+   const xx=x+(k%2?1:-1)*(12+k%4*2)-d*lean;
+   for(let j=0;j<3+u*7;j++)rect(xx+j*lean,y-14-d+j,1,1,'#d6eaffaa')
  }
  g.save();g.translate(round(x),round(y-11));
- g.rotate(.105*sin(PI*u)+.16*u*u);drawCat(0,11,1);g.restore()
+ g.rotate(.12*lean+.105*sin(PI*u)+.10*u*u);drawCat(0,11,1);g.restore()
 }
-function paintSky({sky,city,night,stars},speed){
+function paintSky({sky,city,night,stars},speed,scroll=dist){
  ctx.drawImage(sky,0,0);
  for(let [x,y,n] of stars)if(sin(clock*2+n)>.52)star(x,y,'#fff6d2',n%3===0?2:1);
- let offset=round(dist*speed)%W;
+ let offset=round(scroll*speed)%W;
  ctx.drawImage(city,-offset,0);ctx.drawImage(city,W-offset,0);
  for(let i=0;i<28;i++){
    let x=(i*67+clock*5)%W,y=night+3+(i*43)%(Y-night-3);
@@ -2270,18 +2285,19 @@ function paintSky({sky,city,night,stars},speed){
 function draw(){
  if(mode==='skins'){paintPortrait();return}
  let home=mode==='home'||mode==='map'||mode==='brief';
+ const lead=home?0:round(cat.cameraLead||0),scroll=dist-lead;
  if(home||stage)paintSky({sky,city,night,stars},.085);
  else{
-   const index=floor(dist/districtSpan)%districts.length;
-   const fade=1-(districtSpan-dist%districtSpan)/180;
-   paintSky(districtArt(districts[index]),.10);
+   const index=floor(scroll/districtSpan)%districts.length;
+   const fade=1-(districtSpan-scroll%districtSpan)/180;
+   paintSky(districtArt(districts[index]),.10,scroll);
    if(fade>0){
      ctx.save();ctx.globalAlpha=fade*fade*(3-2*fade);
-     paintSky(districtArt(districts[(index+1)%districts.length]),.10);
+     paintSky(districtArt(districts[(index+1)%districts.length]),.10,scroll);
      ctx.restore()
    }
  }
- if(winter)snowfall(W,H,dist,home);
+ if(winter)snowfall(W,H,scroll,home);
  if(home){
   let edge=round(W*.43),next=round(W*.68),s=H>W?min(4,max(2,floor(H/118))):W>1.39*H?3:2;
   roof(-5,Y,edge+5,3);roof(next,Y-3,W-next+5,2);
@@ -2301,15 +2317,15 @@ function draw(){
  }else{
   const shift=round(cameraY);
   const falling=fell&&mode==='play',u=falling?min(1,max(0,(cat.y-cat.dropStart)/max(1,H-Y-shift-cat.dropStart+30))):0;
-  ctx.save();ctx.translate(0,shift);
+  ctx.save();ctx.translate(lead,shift);
   // Draw the entire falling sprite, trail and recovery behind both buildings.
   // Their opaque faces and snow caps occlude even long tails and hats.
   if(falling)drawDrop(u);
-  else if(!fell&&cat.liftGravity)drawCat(X+cat.dropOffset,Y+cat.y-1,1);
+  else if(!fell&&cat.liftGravity)drawCat(X,Y+cat.y-1,1);
   if(cat.liftGravity)for(let p of particles)rect(X+p.x,Y+p.y,2,2,p.c);
   for(let p of platforms){
    let x=p.x-dist+X;
-   if(x>W+4||x+p.w<0)continue;
+   if(x+lead>W+4||x+lead+p.w<0)continue;
    surface(p,x,Y+p.y);
    if(winter)snowcap(x,Y+p.y,p.w,p.n);
    if(p.climb){
@@ -2361,7 +2377,7 @@ function draw(){
   if(flash>0&&mode==='play')rect(0,0,W,H,'#ff546a40');
  }
  if(!winter)for(let i=0;i<W/6;i++){
-   let x=(W+i*83.12-(clock*(4+i%7)+dist*(.1+(i%5)/10))%W+sin(clock+i)*4)%W;
+   let x=(W+i*83.12-(clock*(4+i%7)+scroll*(.1+(i%5)/10))%W+sin(clock+i)*4)%W;
    let y=(i*43.8+clock*(stage===4?110:6+i%13))%H;
    rect(x,y,1,stage===4?5:1,i%2?'#fff7e980':'#ffffff50')
  }
