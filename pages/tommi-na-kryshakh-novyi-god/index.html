@@ -1825,7 +1825,7 @@ function roofEnd(p){return p.x+p.w+(stage?5:0)}
 function dropTarget(){return platforms.find(p=>roofEnd(p)>=dist)}
 // Keep the failed gap fixed until landing or game over. A marked double
 // jump cannot be converted into a rescue by waiting or tapping repeatedly.
-const wallReach=18, rescueSeconds=.30, rescueDepth=48;
+const wallReach=15, rescueSeconds=.30, rescueDepth=48;
 // Measure from the start of the fall so uneven roofs don't steal a tap.
 // Keep the available time close to 300 ms, with a hard limit on depth.
 function rescueExpired(){
@@ -1839,7 +1839,7 @@ function escapePit(){
  // Continue from the physical position reached in the gap. Keep the camera
  // at its previous position, then ease it back to normal during the jump.
  dist+=cat.dropOffset;
- cat.cameraLead=cat.dropOffset;cat.catchupStart=cat.cameraLead;
+ cat.cameraLead+=cat.dropOffset;cat.catchupStart=cat.cameraLead;
  cat.catchupAge=cat.dropOffset=0;
  cat.canRescue=false;
  cat.pitRoof=null;
@@ -2033,27 +2033,47 @@ function beginDrop(target){
  // A jump buffered by mashing in midair cannot carry into a rescue.
  cat.canRescue=!stage&&!target.wide&&!target.climb&&!cat.queue;
  cat.dropAge=0;
- cat.dropStart=cat.y;
- // The view stops following at the edge. Retain horizontal momentum in
- // world coordinates, including on missed jumps far from the previous roof.
- cat.dropOffset=0;
+ cat.dropStart=cat.y;cat.dropLift=cat.ground&&winter?3:1;
+ // Carry the run through the edge. A late jump can already be at the
+ // wall, in which case the impact is the FIRST frame of the fall.
+ // A descending cat may pass the contact plane while still above the
+ // roof. Resolve this overlap before freezing the score and preserve scroll.
+ const overlap=max(0,dist+wallReach-target.x);
+ dist-=overlap;cat.cameraLead-=overlap;
+ const previous=platforms[platforms.indexOf(target)-1];
+ cat.dropOffset=0;cat.dropVX=velocity;
  cat.dropLimit=max(0,target.x-wallReach-dist);
- cat.dropVX=cat.dropLimit>0?velocity:0;
- // Preserve the established vertical speed and rescue timing.
- cat.stepDown=false;cat.v=velocity;cat.ground=false;cat.ride=null;
+ cat.impactAt=cat.dropLimit/velocity;
+ const room=previous?max(0,target.x-wallReach-previous.x-previous.w-13):0;
+ cat.recoil=min(room,velocity*.16);
+ cat.viewStart=cat.cameraLead;
+ cat.coast=min(.045+.045*max(0,1-cat.impactAt/.16),max(1,X-24+cat.viewStart)/velocity);
+ // Ease into gravity when stepping off. Match the original fall distance
+ // at the rescue deadline, even at top speed. Keep a jump's downward motion.
+ cat.arcTime=min(rescueSeconds,rescueDepth/velocity);
+ cat.enterV=cat.ground?velocity*.34:min(velocity,max(velocity*.34,cat.v));
+ cat.fallG=2*(velocity-cat.enterV)/cat.arcTime;
+ cat.stepDown=false;cat.v=cat.enterV;cat.ground=false;cat.ride=null;
  fell=true;pitTaps=flash=notice=parry=cat.queue=cat.grace=cat.liftGravity=0;
  particles=[];held='';
  ui();beep(420,110,.46,'triangle',.10)
 }
 function stepDrop(dt){
- // Falling cannot update the runner, scenery position or platform selection.
- cat.dropAge+=dt;cat.y=cat.dropStart+cat.v*cat.dropAge;
- if(cat.dropVX>0){
-   // Light drag bends the trajectory toward the vertical. The facade
-   // cancels horizontal motion only, even if reached partway through a step.
-   const drag=.65,decay=Math.exp(-drag*dt);
-   cat.dropOffset=min(cat.dropLimit,cat.dropOffset+cat.dropVX*(1-decay)/drag);
-   cat.dropVX=cat.dropOffset>=cat.dropLimit?0:cat.dropVX*decay
+ const t=cat.dropAge+=dt,air=min(t,cat.arcTime);
+ cat.v=cat.enterV+cat.fallG*air;
+ cat.y=cat.dropStart+(cat.enterV+.5*cat.fallG*air)*air+cat.v*(t-air);
+ // Keep the camera moving at takeoff and let it coast to rest over
+ // several frames. The distance counter does not advance on a missed jump.
+ cat.cameraLead=cat.viewStart-velocity*cat.coast*(1-Math.exp(-t/cat.coast));
+ if(t<cat.impactAt){
+   cat.dropOffset=velocity*t
+ }else{
+   // A glancing blow deflects the cat into the gap. Limit the response
+   // by both walls and keep the entire cat on screen after a late impact.
+   const room=min(cat.recoil,max(0,cat.dropLimit+X-22+cat.viewStart-velocity*cat.coast));
+   const decay=Math.exp(-(t-cat.impactAt)/.34);
+   cat.dropOffset=cat.dropLimit-room*(1-decay);
+   cat.dropVX=-room*decay/.34
  }
  if(cat.canRescue&&rescueExpired()){
    cat.canRescue=false;pitTaps=0
@@ -2133,7 +2153,9 @@ function update(dt){
  if(!stage&&cat.ground&&cat.ride&&fromX<=roofEnd(cat.ride)&&dist>roofEnd(cat.ride)){
    const next=dropTarget();
    if(next.y-cat.y<floorStep){
-     beginDrop(next);stepDrop(dt);return
+     const edge=roofEnd(cat.ride),remaining=(dist-edge)/velocity;
+     dist=edge;
+     beginDrop(next);stepDrop(remaining);return
    }
    // A lower deck may still catch the cat. Descend at the same pace here.
    cat.stepDown=true;cat.grace=0;cat.jumps=2
@@ -2148,10 +2170,10 @@ function update(dt){
  if(wall&&dist+wallReach>=wall.x){
    const landing=old<=wall.y+.7&&cat.v>=0&&dist>=wall.x-5;
    if(!landing&&cat.y>wall.y+.7){
-     dist=wall.x-wallReach;
      if(!cat.liftGravity){
        hit(true,false,'',wall);return
      }
+     dist=wall.x-wallReach;
    }
  }
  for(let p of platforms){
@@ -2263,14 +2285,20 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',pause);
 window.addEventListener('resize',resize);
 function drawDrop(u){
- const x=X+cat.dropOffset,y=Y+cat.y,lean=cat.dropVX/cat.v;
+ // Combine scroll and motion before snapping to the 4x canvas grid.
+ const x=X+cat.dropOffset+cat.cameraLead-round(cat.cameraLead);
+ const y=Y+cat.y-1-(cat.dropLift-1)*Math.exp(-cat.dropAge*20),lean=cat.dropVX/max(cat.v,.7*velocity);
+ const impact=cat.dropAge-cat.impactAt;
  for(let k=0;k<9;k++){
    const d=(k*13+u*120)%39;
    const xx=x+(k%2?1:-1)*(12+k%4*2)-d*lean;
    for(let j=0;j<3+u*7;j++)rect(xx+j*lean,y-14-d+j,1,1,'#d6eaffaa')
  }
- g.save();g.translate(round(x),round(y-11));
- g.rotate(.12*lean+.105*sin(PI*u)+.10*u*u);drawCat(0,11,1);g.restore()
+ g.save();g.translate(round(4*x)/4,round(4*y)/4-11);
+ const angle=.06+.36*(1-Math.exp(-cat.dropAge*5));
+ // Tip forward in flight. On contact, unweight the front paws and roll back.
+ g.rotate(impact<0?angle:angle-(angle+.30)*(1-Math.exp(-impact*16)));
+ drawCat(0,11,1);g.restore()
 }
 function paintSky({sky,city,night,stars},speed,scroll=dist){
  ctx.drawImage(sky,0,0);
@@ -2286,7 +2314,7 @@ function draw(){
  if(mode==='skins'){paintPortrait();return}
  let home=mode==='home'||mode==='map'||mode==='brief';
  const lead=home?0:round(cat.cameraLead||0),scroll=dist-lead;
- if(home||stage)paintSky({sky,city,night,stars},.085);
+ if(home||stage)paintSky({sky,city,night,stars},.085,scroll);
  else{
    const index=floor(scroll/districtSpan)%districts.length;
    const fade=1-(districtSpan-scroll%districtSpan)/180;
