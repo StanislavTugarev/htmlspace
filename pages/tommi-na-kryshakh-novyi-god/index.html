@@ -77,7 +77,8 @@ h1,h2{font-family:Arial,sans-serif;font-weight:1000;font-size:clamp(28px,4.4vw,5
 #meter div:after{content:'';position:absolute;right:-3px;background:white;width:5px;top:-2px;height:11px}
 #toast{font-size:clamp(16px,1.7vw,22px);line-height:1.4;top:max(18%,96px);max-width:90%;padding:9px 16px;background:#141432e6;box-shadow:0 0 0 2px #a593cb77;text-wrap:balance}
 #toast em{display:block;font-size:.85em;color:#fff5e1;font-style:normal}
-#fishCount{margin-left:0}#stats .ability{color:#77fff0}
+#fishCount{margin-left:0}#stats .ability{color:#77fff0;display:inline-flex;align-items:center;gap:2px}
+@media(max-width:365px){#stats #fishCount{gap:2px}}
 #homeActions{position:absolute;inset:0;pointer-events:none}
 #homeActions .secondary{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-size:clamp(15px,1.4vw,20px)}
 #hint{bottom:5%}
@@ -335,6 +336,7 @@ const svg=(d,c='currentColor')=>'<svg viewBox="0 0 16 16" fill="'+c+'" shape-ren
 const cup=svg("M3 1h10v1h3v5h-2v2h-3v1H9v3h3v2H4v-2h3v-3H5V9H2V7H0V2h3zm0 3H2v2h1v1h1V6H3zm10 0v2h-1v1h1V6h1V4z","#ffd05c");
 const heart=c=>svg('M2 2h4v1h1v1h2V3h1V2h4v2h2v5h-2v2h-2v2h-2v2H6v-2H4v-2H2V9H0V4h2z',c);
 const fishIcon=svg('M0 4h2v1h2v1h1V5h2V4h5v1h2v2h2v3h-2v1h-2v1H7v-1H5v-1H4v1H2v1H0zM11 6v2h2V6z','#ffcb49');
+const shieldIcon=svg('M7 0h2v1h3v1h3v7h-1v2h-2v2h-2v2H6v-2H4v-2H2V9H1V2h3V1h3zm0 3H5v1H3v4h1v2h2v2h2v1h1v-2h2V9h1V4h-2V3z','#73fff0');
 const triangle=svg('M2 0h3v2h3v2h3v2h3v4h-3v2H8v2H5v2H2z');
 $('pause').innerHTML=svg('M3 2h4v12H3zm6 0h4v12H9z');
 $('full').innerHTML=svg('M1 1h6v2H3v4H1zm8 0h6v6h-2V3H9zM1 9h2v4h4v2H1zm12 0h2v6H9v-2h4z');
@@ -488,6 +490,17 @@ function powder(){
 }
 
 let stars=[];
+const districts=[0,2,3,5,4,6,1], districtSpan=1600;
+const views=new Map();
+function districtArt(id){
+ if(!views.has(id)){
+   const original={sky,city,night,stars};
+   scene(id,W,H,Y);
+   views.set(id,{sky,city,night,stars});
+   ({sky,city,night,stars}=original)
+ }
+ return views.get(id)
+}
 function scenery(){
  seed=934;
  sky=layer(W,H);
@@ -1556,6 +1569,7 @@ function hazard(p,x,y){
    glow(x,y-42,38,'#44dfff66');return
  }
  if(p.kind==='owl'){
+   if(p.deflected)return;
    let yy=y-42+round(2*sin(clock*6));
    for(let dir of [-1,1])for(let k=0;k<13;k++)rect(x+dir*(6+k),yy+round(sin(clock*13)*k*.65),2,7-k*.33,'#272143');
    disc(x,yy,9,'#281e3c');rect(x-7,yy-9,3,6,'#281e3c');rect(x+5,yy-9,3,6,'#281e3c');
@@ -1723,7 +1737,9 @@ function cards(){
 }
 function rebuild(){
  let save=seed;
+ views.clear();
  if(stage)scene(stage,W,H,Y);else scenery();
+ views.set(0,{sky,city,night,stars});
  seed=save;
 }
 function levels(){
@@ -1733,12 +1749,18 @@ function brief(id){
  if(!stages[id]||id>nextStage())return;
  stage=id;mode='brief';notice=0;dist=0;held='';rebuild();ui()
 }
+function fishMeter(){
+ if(!shieldOK())return fishIcon+eaten;
+ if(stage)return fishIcon+(bubble?'<span class="ability">Щит</span>':charge+'/10');
+ const active=bubble?'<span class="ability" title="Щит от сов">'+shieldIcon+'×'+(reserve?2:1)+'</span>':'';
+ return active+(reserve?'':fishIcon+charge+'/10')
+}
 function hud(){
  if(mode==='map'||mode==='skins')return;
  let s=mode==='home'?cup+'<span>Рекорд  '+best+' м</span><span class="aqua" title="Корм для скинов">'+rareIcon+food+'</span>':
  '<span id="life">'+[1,2,3].map(i=>heart(i<=hearts?'#ff546b':'#55517a')).join('')+'</span>'+
  (stage?'<span class="num">'+stage+'<span class="longName"> · '+stages[stage].name+'</span></span>':'')+
- '<span>'+floor(dist/10)+' м</span><span id="fishCount">'+fishIcon+(shieldOK()?(bubble?'<span class="ability">'+(stage?'Щит':'От сов')+'</span>':charge+'/10'):eaten)+'</span>'+(!stage?'<span class="aqua">'+rareIcon+food+'</span><span class="rank">Темп '+(tier+1)+'/5</span>':'');
+ '<span>'+floor(dist/10)+' м</span><span id="fishCount">'+fishMeter()+'</span>'+(!stage?'<span class="aqua">'+rareIcon+food+'</span><span class="rank">Темп '+(tier+1)+'/5</span>':'');
  if(oldHud!==s){stats.innerHTML=s;oldHud=s}
  if(stage)fill.style.width=min(100,100*dist/finish)+'%'
 }
@@ -1764,7 +1786,7 @@ function ui(){
    $('badge').textContent=win?'★'.repeat(tip)+'☆'.repeat(3-tip):stage?'Уровень 0'+stage:'∞';
    $('heading').textContent=ready?name:paused?'Пауза':win?(stage===6?(heroName()+' дома!'):'Уровень пройден'):fell?'Падение с крыши':'Забег окончен';
    $('summaryText').textContent=ready?stages[stage].intro:paused?name+' · '+floor(dist/10)+' м':(record?'Новый рекорд!  ':'')+floor(dist/10)+' м  ·  Рыбок '+eaten+(stage?' из '+collected:'  ·  Рекорд '+best+' м');
-   $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'Сердечко возвращает одну жизнь. Щит защищает только от сов.'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
+   $('note').textContent=ready?verb+' для прыжка':paused?(stage?stages[stage].tag:'10 рыбок дают щит от одной совы. В запасе до двух щитов. Сердечко возвращает жизнь.'):win?(!storageOK?'Прогресс доступен до закрытия вкладки':stage===6?'Пройдено 6 уровней  ·  ★ '+score()+' / 18':'Открыт уровень '+(stage+1)+' · '+stages[stage+1].name):stage?'Лучший результат  ·  ★ '+progress[stage-1]+' / 3':'';
    if(!stage&&!paused)$('note').innerHTML='<span class="aqua">'+rareIcon+'+'+catchCount+' за забег · Корм в запасе '+food+'</span>'+(!closetSaved?' · До закрытия вкладки':'');
    act.innerHTML=triangle+(ready?'Начать':paused?'Продолжить':win&&stage<6?'Дальше':'Ещё раз')
  }
@@ -1796,7 +1818,8 @@ const atTop=(topPace**2-initialPace**2)/(2*acceleration);
 const paceAt=x=>min(topPace,Math.sqrt(initialPace**2+2*acceleration*x));
 const runSeconds=x=>(paceAt(x)-initialPace)/acceleration+max(0,x-atTop)/topPace;
 let untilFood=0,previousObstacle='',tier=0,fell=false,pitTaps=0,nextLifeAt=Infinity;
-const gravity=482;
+const gravity=482, floorStep=42;
+let reserve=false,parry=0,cameraY=0;
 function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
 function escapePit(){
  const roof=dropTarget();
@@ -1825,12 +1848,22 @@ function saveRecord(){
 function appendRoof(){
  const prev=platforms.at(-1),n=prev.n+1,edge=prev.x+prev.w;
  const v=paceAt(edge),difficulty=(v-initialPace)/(topPace-initialPace);
- const wide=edge>1500&&!prev.wide&&random()<.15+.27*difficulty;
- const gap=round(v*(wide?.89+random()*.12:.32+random()*(.105+difficulty*.08)));
- const start=edge+gap;
- const y=wide?prev.y:min(10,max(-14,prev.y+rand(-1,1)*rand(4,7+floor(4*difficulty))));
+ // One jump peaks near 33 and two reach 60. Step up only on a
+ // shorter double arc, then keep the new height for several roofs.
+ const lastLevel=prev.level||0;
+ const change=n>=(prev.nextSlope||5)&&!prev.wide;
+ const climb=change&&(lastLevel===0||(lastLevel===1&&random()<.6));
+ const down=change&&!climb;
+ const level=lastLevel+Number(climb)-Number(down);
+ const nextSlope=change?n+rand(3,5):(prev.nextSlope||5);
+ const wide=climb||(!change&&edge>1500&&!prev.wide&&random()<.15+.27*difficulty);
+ const seconds=climb?.55+random()*.09:down?.35+random()*.07:
+   wide?.89+random()*.12:.32+random()*(.105+difficulty*.08);
+ const gap=round(v*seconds),start=edge+gap;
+ const offset=prev.y+lastLevel*floorStep;
+ const y=(wide||down?offset:min(10,max(-14,offset+rand(-1,1)*rand(4,7+floor(4*difficulty)))))-level*floorStep;
  const mid=edge+gap/2;
- if(wide)points.push({x:mid,k:'D',edge,y:prev.y,v});
+ if(wide)points.push({x:mid,k:'D',edge,y:prev.y,v,climb});
  // An owl gets a whole roof to itself. No ground hazards on its flight
  // path, with a landing zone after the gap and a run-up before the next one.
  const rest=random()<.26-.20*difficulty;
@@ -1838,17 +1871,17 @@ function appendRoof(){
  const hazards=[];
  let w;
  if(owl){
-   const x=start+round(v*(.95+random()*.22));
+   const x=start+round(v*((down?1.25:1)+random()*.22));
    hazards.push({style:'owl',kind:'owl',x,h:0});
    w=x-start+round(paceAt(x)*(.90+random()*.20));
    previousObstacle='owl'
  }else if(rest){
-   w=round(v*(.95+random()*.37-.10*difficulty))
+   w=round(v*((down?1.32:1.02)+random()*.37-.10*difficulty))
  }else{
    // Leave time to finish a gap jump, then take off for each obstacle.
    const count=edge<900?1:1+Number(random()<.20+.46*difficulty);
    const total=count===2&&difficulty>.55&&random()<.32*difficulty?3:count;
-   let cursor=start+paceAt(start)*((wide?.83:.76)+random()*.15);
+   let cursor=start+paceAt(start)*((down?1.26:climb?.98:wide?.83:.76)+random()*.15);
    for(let k=0;k<total;k++){
      let pool=edge>520?['chimney','crate','spike']:['chimney','crate'];
      if(random()<.85)pool=pool.filter(kind=>kind!==previousObstacle);
@@ -1861,7 +1894,7 @@ function appendRoof(){
    const last=hazards.at(-1).x;
    w=last-start+round(paceAt(last)*(.82-.11*difficulty+random()*.23))
  }
- const p={x:start,w,y,n,wide};
+ const p={x:start,w,y,n,wide,level,climb,down,nextSlope};
  platforms.push(p);
  const rewards=(x,yy,flat=false)=>{
    const drop=--untilFood<=0;
@@ -1880,7 +1913,7 @@ function appendRoof(){
    golds.push({x:prizeX,y:prizeY,life:true});
    nextLifeAt=arrival+rand(17,29)
  }else rewards(prizeX,prizeY);
- if(wide)golds.push({x:edge+.83*v,y:prev.y-40});
+ if(wide)golds.push({x:edge+.83*v,y:climb?y-16:prev.y-40});
  for(const h of hazards){
    h.floor=p;points.push(h);
    if(h.kind==='owl')rewards(h.x,y-11,true);
@@ -1932,8 +1965,8 @@ function course(){
 }
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
- mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=false;velocity=initialPace;hearts=3;tier=0;fell=false;pitTaps=0;previousObstacle='';held='';finish=Infinity;
- cat={y:0,v:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
+ mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=reserve=false;parry=cameraY=0;velocity=initialPace;hearts=3;tier=0;fell=false;pitTaps=0;previousObstacle='';held='';finish=Infinity;
+ cat={y:0,v:0,level:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
@@ -1969,7 +2002,14 @@ function finishRun(){
  mode='over';ui()
 }
 function hit(fall,gate=false,kind=''){
- const safe=bubble&&(stage!==0||kind==='owl');
+ // A shield contact ends here. No damage, red flash, stun or health changes.
+ if(!stage&&!fall&&kind==='owl'&&bubble){
+   bubble=reserve;reserve=false;parry=.32;
+   burst(0,cat.y-19,'#72ffff',20);beep(700,1420,.2,'sine',.09);
+   say(bubble?'Щит отбил сову · Остался ещё один':'Щит отбил сову!',1.2);
+   return
+ }
+ const safe=stage&&bubble;
  if(fall&&!stage){
    fell=true;pitTaps=flash=notice=cat.queue=0;
    particles=[];cat.liftGravity=0;
@@ -1978,10 +2018,11 @@ function hit(fall,gate=false,kind=''){
  }else if(protection<=0||gate){
    if(safe){
      bubble=false;charge=0;
-     say(stage?'Щит спас '+heroName(true)+'!':'Щит отразил сову!',1.15)
+     say('Щит спас '+heroName(true)+'!',1.15)
    }else{
      hearts--;
      if(gate)say('Для ворот нужен щит',1.2);
+     else if(!stage)say((kind==='owl'?'Сова':'Препятствие')+' · −1 жизнь',.95);
    }
    flash=.18;beep(safe?840:200,safe?360:40,.3,safe?'sine':'sawtooth',.06);burst(0,cat.y-11,safe?'#72ffff':'#ff9361',16)
  }
@@ -2013,7 +2054,7 @@ function update(dt){
  }
  dist+=velocity*dt;ensureWorld();
  if(platforms[0].x+platforms[0].w<dist-X-30)platforms.shift();
- protection=max(0,protection-dt);flash=max(0,flash-dt);
+ protection=max(0,protection-dt);flash=max(0,flash-dt);parry=max(0,parry-dt);
  if(notice>0&&(notice-=dt)<=0)toast.hidden=true;
  if(stage===2){
   for(let p of platforms)p.y=4*sin(time*2.25+p.n*1.8);
@@ -2025,17 +2066,19 @@ function update(dt){
  if(fell){
    // Keep the normal vertical velocity and acceleration. Only the bottom
    // of the viewport ends the rescue opportunity. Ignore pickups below roofs.
-   if(Y+cat.y-30>=H){
-     hearts=pitTaps=charge=protection=0;bubble=false;
+   if(Y+round(cameraY)+cat.y-30>=H){
+     hearts=pitTaps=charge=protection=0;bubble=reserve=false;
      saveRecord();finishRun()
    }else hud();
    return
  }
  for(let p of platforms){
    if(dist<p.x-5||dist>p.x+p.w+5)continue;
-   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=.075}
+   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.level=p.level||0;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=.075}
 
  }
+ // Camera tracks the landed roof, never the jump or a fall.
+ if(!stage)cameraY+=(cat.level*25-cameraY)*(1-Math.exp(-dt*5));
  if(winter&&cat.ground&&!wasGrounded)burst(-3,cat.y-2,'#e6fcff',6);
  if(!cat.ground&&cat.grace>0){cat.grace-=dt;if(cat.grace<=0)cat.jumps=max(1,cat.jumps)}
  // Allow lower landings and edge grace before starting the fall.
@@ -2062,13 +2105,20 @@ function update(dt){
      continue
    }
    eaten++;burst(f.x-dist,f.y,'#ffe977',7);beep(880,1340,.115);
-   if(shieldOK()&&!bubble&&++charge===10){bubble=true;beep(460,1860,.5);say(!stage?'Щит от одной совы':stage===4?'Щит готов! Беги сквозь разряд':'Щит активирован!',1.5)}
+   if(!stage&&!reserve&&++charge===10){
+     charge=0;reserve=bubble;bubble=true;beep(460,1860,.5);
+     say(reserve?'Два щита от сов':'Щит от совы готов!',1.25)
+   }else if(stage&&shieldOK()&&!bubble&&++charge===10){
+     bubble=true;beep(460,1860,.5);say(stage===4?'Щит готов! Беги сквозь разряд':'Щит активирован!',1.5)
+   }
  }
  for(let ev of points){
    if(!ev.kind||ev.spent||abs(dist-ev.x)>14)continue;
    if(ev.kind==='gate'){ev.spent=true;hit(false,true)}
    else if(protection<=0&&(ev.kind==='pipe'?cat.y>ev.floor.y-ev.h+2:cat.y-21<ev.floor.y-33&&cat.y>ev.floor.y-52)){
-     ev.spent=true;hit(false,false,ev.kind)
+     ev.spent=true;
+     if(!stage&&ev.kind==='owl'&&bubble)ev.deflected=true;
+     hit(false,false,ev.kind)
    }
    if(mode==='over')return
  }
@@ -2136,18 +2186,30 @@ function drawDrop(u){
  g.save();g.translate(round(x),round(y-11));
  g.rotate(.18*sin(PI*u)+.38*u*u);drawCat(0,11,1);g.restore()
 }
-function draw(){
- if(mode==='skins'){paintPortrait();return}
- let home=mode==='home'||mode==='map'||mode==='brief';
+function paintSky({sky,city,night,stars},speed){
  ctx.drawImage(sky,0,0);
  for(let [x,y,n] of stars)if(sin(clock*2+n)>.52)star(x,y,'#fff6d2',n%3===0?2:1);
- let offset=round(dist*.085)%W;
+ let offset=round(dist*speed)%W;
  ctx.drawImage(city,-offset,0);ctx.drawImage(city,W-offset,0);
  for(let i=0;i<28;i++){
    let x=(i*67+clock*5)%W,y=night+3+(i*43)%(Y-night-3);
    if(sin(clock*3+i)>.25)rect(x,y,6,1,'#ffd791')
  }
- if(!home&&!stage&&tier>0)rect(0,0,W,Y,['','#ac5bba24','#2549cd33','#52299642','#be454247'][tier]);
+}
+function draw(){
+ if(mode==='skins'){paintPortrait();return}
+ let home=mode==='home'||mode==='map'||mode==='brief';
+ if(home||stage)paintSky({sky,city,night,stars},.085);
+ else{
+   const index=floor(dist/districtSpan)%districts.length;
+   const fade=1-(districtSpan-dist%districtSpan)/180;
+   paintSky(districtArt(districts[index]),.10);
+   if(fade>0){
+     ctx.save();ctx.globalAlpha=fade*fade*(3-2*fade);
+     paintSky(districtArt(districts[(index+1)%districts.length]),.10);
+     ctx.restore()
+   }
+ }
  if(winter)snowfall(W,H,dist,home);
  if(home){
   let edge=round(W*.43),next=round(W*.68),s=H>W?min(4,max(2,floor(H/118))):W>1.39*H?3:2;
@@ -2166,12 +2228,22 @@ function draw(){
   if(mode==='home'){title('ТОММИ',H*(H>=W?.225:winter?.198:.211),a);title('НА КРЫШАХ',H*(H>=W?.346:winter?.36:.373),b,true)}
   rect(0,H*.88,W,H*.12,'#11122d77')
  }else{
-  const falling=fell&&mode==='play',u=falling?min(1,max(0,cat.y/(H-Y+30))):0;
+  const shift=round(cameraY);
+  const falling=fell&&mode==='play',u=falling?min(1,max(0,(cat.y-cat.lastRoofY)/(H-Y-shift-cat.lastRoofY+30))):0;
+  ctx.save();ctx.translate(0,shift);
   for(let p of platforms){
    let x=p.x-dist+X;
    if(x>W+4||x+p.w<0)continue;
    surface(p,x,Y+p.y);
    if(winter)snowcap(x,Y+p.y,p.w,p.n);
+   if(p.climb){
+     const top=Y+p.y;
+     rect(x+1,top+9,4,32,'#214d63');rect(x+2,top+9,2,32,'#77fff0');
+     rect(x+6,top+10,16,14,'#151531');
+     for(let j of [12,17])for(let i=0;i<5;i++){
+       rect(x+13-i,top+j+i,2,2,'#77fff0');rect(x+13+i,top+j+i,2,2,'#77fff0')
+     }
+   }
   }
   for(let ev of points){
     let x=ev.x-dist+X;if(x<-110||x>W+120)continue;
@@ -2199,10 +2271,18 @@ function draw(){
      star(x+round(11*sin(clock*3)),y-20,'#edffff',1)
    }
   }
+  if(parry>0){
+    const spread=round(18+(1-parry/.32)*15);
+    glow(X,Y+cat.y-12,spread,'#5fffe08a');
+    for(let i=0;i<12;i++){
+      const a=PI*i/6;star(X+cos(a)*spread,Y+cat.y-12+sin(a)*spread,i%2?'#a1fff6':'#fffde5',parry>.16?2:1)
+    }
+  }
   if(winter&&cat.ground&&mode==='play')powder();
   if(falling)drawDrop(u);
   else if(!fell&&(cat.liftGravity||protection<=0||floor(clock*12)%2===0||mode!=='play'))drawCat(X,Y+cat.y-(winter&&cat.ground?3:1),1);
   for(let p of particles)rect(X+p.x,Y+p.y,2,2,p.c);
+  ctx.restore();
   if(flash>0&&mode==='play')rect(0,0,W,H,'#ff546a40');
  }
  if(!winter)for(let i=0;i<W/6;i++){
