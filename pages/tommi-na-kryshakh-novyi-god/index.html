@@ -1795,26 +1795,26 @@ const topPace=202,initialPace=112,acceleration=1.4;
 const atTop=(topPace**2-initialPace**2)/(2*acceleration);
 const paceAt=x=>min(topPace,Math.sqrt(initialPace**2+2*acceleration*x));
 const runSeconds=x=>(paceAt(x)-initialPace)/acceleration+max(0,x-atTop)/topPace;
-let untilFood=0,previousObstacle='',tier=0,fell=false,fallTime=0;
-const fallDuration=1.5;
-let pitTaps=0,nextLifeAt=Infinity;
-// The rescue is a separate two-press action. Normal jumps never count.
-// Use the same camera and depth on the way back up as on the way down.
-const dropScroll=t=>9*t*t+30*(t/fallDuration)**4;
-const dropDepth=t=>dropScroll(t)+9*t+9*t*t+max(0,H-Y-cat.y-34)*(t/fallDuration)**4;
+let untilFood=0,previousObstacle='',tier=0,fell=false,pitTaps=0,nextLifeAt=Infinity;
+const gravity=482;
 function dropTarget(){return platforms.find(p=>p.x+p.w+5>=dist)}
 function escapePit(){
  const roof=dropTarget();
- cat.y+=dropDepth(fallTime);
- cat.scroll=dropScroll(fallTime);
- fell=false;fallTime=pitTaps=0;cat.jumps=2;cat.ground=false;cat.ride=null;
+ fell=false;pitTaps=0;cat.jumps=2;cat.ground=false;cat.ride=null;
  cat.queue=cat.grace=0;
- // Reach a normal second-jump apex above the landing surface. Match the
- // horizontal run to the arc so even a short gap leaves room to jump again.
- const impulse=Math.sqrt(165*165+2*482*max(0,cat.y-roof.y));
- const flight=(impulse+Math.sqrt(max(0,impulse**2-2*482*(cat.y-roof.y))))/482;
- cat.v=-impulse;
- cat.escapeSpeed=max(velocity*.12,roof.x-dist+velocity*.16)/flight;
+ // Fit only the vertical arc to the approaching roof. Scrolling never changes.
+ let flight=max(.24,runSeconds(roof.x)-runSeconds(dist)+.18);
+ // A late tap on a narrow gap may put us close to the first obstacle.
+ // Land before its near edge without moving the obstacle or granting immunity.
+ const first=points.find(e=>e.floor===roof&&e.kind==='pipe'&&!e.spent);
+ if(first){
+   const untilHit=runSeconds(first.x-14)-runSeconds(dist);
+   flight=min(flight,max(.135,untilHit-.16))
+ }
+ const rise=Math.sqrt(max(0,cat.y-roof.y)+28),descent=Math.sqrt(28);
+ const scale=(rise+descent)/flight;
+ cat.liftGravity=2*scale*scale;
+ cat.v=-2*scale*rise-cat.liftGravity/240;
  burst(0,cat.y,'#67fff9',19);beep(390,1020,.24,'triangle',.12);
  ui()
 }
@@ -1932,8 +1932,8 @@ function course(){
 }
 function start(){
  audioInit();seed=(Date.now()^floor(Math.random()*4294967296))>>>0;
- mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=false;velocity=initialPace;hearts=3;tier=0;fell=false;fallTime=pitTaps=0;previousObstacle='';held='';finish=Infinity;
- cat={y:0,v:0,lastRoofY:0,scroll:0,escapeSpeed:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
+ mode='play';dist=catchCount=flash=charge=protection=eaten=time=notice=guide=0;record=bubble=false;velocity=initialPace;hearts=3;tier=0;fell=false;pitTaps=0;previousObstacle='';held='';finish=Infinity;
+ cat={y:0,v:0,lastRoofY:0,liftGravity:0,ground:true,jumps:0,grace:.07,queue:0,ride:null};
  particles=[];golds=[];points=[];platforms=[{x:-200,w:470,y:0,n:1}];
  if(stage){course();cat.ride=platforms[0];say(stage===4?'Не прыгай. Собери первые 10 рыбок':stage===5?'Под совой беги по земле':stages[stage].name,1.65)}
  else{
@@ -1971,8 +1971,8 @@ function finishRun(){
 function hit(fall,gate=false,kind=''){
  const safe=bubble&&(stage!==0||kind==='owl');
  if(fall&&!stage){
-   fell=true;pitTaps=fallTime=flash=notice=cat.queue=0;
-   particles=[];cat.escapeSpeed=cat.scroll=0;
+   fell=true;pitTaps=flash=notice=cat.queue=0;
+   particles=[];cat.liftGravity=0;
    ui();beep(420,110,.46,'triangle',.10);
    return
  }else if(protection<=0||gate){
@@ -1994,7 +1994,7 @@ function hit(fall,gate=false,kind=''){
  if(fall){
    let next=platforms.find(p=>p.x+p.w>dist+8);
    dist=max(dist,next.x+12);cat.y=next.y-18;cat.v=0;cat.jumps=1;cat.ground=false;cat.ride=null
- }else if(!gate&&!safe){cat.v=-126;cat.ground=false;cat.ride=null}
+ }else if(!gate&&!safe){cat.liftGravity=0;cat.v=-126;cat.ground=false;cat.ride=null}
 }
 function victory(){
  dist=finish;mode='win';tip=1+Number(hearts===3)+Number(eaten>=collected*.7);
@@ -2003,24 +2003,15 @@ function victory(){
  beep(530,1440,.45);ui()
 }
 function update(dt){
- if(fell){
-   fallTime=min(fallDuration,fallTime+dt);
-   if(fallTime>=fallDuration-1e-8){
-     hearts=pitTaps=charge=protection=0;bubble=false;
-     saveRecord();finishRun()
-   }
-   return
- }
  if(held)return;
  time+=dt;
  if(!stage){
    velocity=paceAt(dist);
    const rank=min(4,floor((velocity-initialPace)/21));
-   if(rank>tier){tier=rank;say('Темп '+(tier+1)+' из 5 · Быстрее!',1.15)}
+   if(rank>tier){tier=rank;if(!fell)say('Темп '+(tier+1)+' из 5 · Быстрее!',1.15)}
    while(points.length&&points[0].x<dist-X-130)points.shift()
  }
- dist+=(cat.escapeSpeed||velocity)*dt;
- cat.scroll=max(0,cat.scroll-dt*100);ensureWorld();
+ dist+=velocity*dt;ensureWorld();
  if(platforms[0].x+platforms[0].w<dist-X-30)platforms.shift();
  protection=max(0,protection-dt);flash=max(0,flash-dt);
  if(notice>0&&(notice-=dt)<=0)toast.hidden=true;
@@ -2030,10 +2021,19 @@ function update(dt){
  }
  cat.queue=max(0,cat.queue-dt);jump();
  let old=cat.y,wasGrounded=cat.ground;
- cat.v+=482*dt;cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
+ cat.v+=(cat.liftGravity||gravity)*dt;cat.y+=cat.v*dt;cat.ground=false;cat.ride=null;
+ if(fell){
+   // Keep the normal vertical velocity and acceleration. Only the bottom
+   // of the viewport ends the rescue opportunity. Ignore pickups below roofs.
+   if(Y+cat.y-30>=H){
+     hearts=pitTaps=charge=protection=0;bubble=false;
+     saveRecord();finishRun()
+   }else hud();
+   return
+ }
  for(let p of platforms){
    if(dist<p.x-5||dist>p.x+p.w+5)continue;
-   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.escapeSpeed=cat.scroll=0;cat.grace=.075}
+   if(cat.v>=0&&old<=p.y+.7&&cat.y>=p.y){cat.y=cat.lastRoofY=p.y;cat.ground=true;cat.ride=p;cat.v=cat.jumps=cat.liftGravity=0;cat.grace=.075}
 
  }
  if(winter&&cat.ground&&!wasGrounded)burst(-3,cat.y-2,'#e6fcff',6);
@@ -2127,7 +2127,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',pause);
 window.addEventListener('resize',resize);
 function drawDrop(u){
- const x=X,y=Y+cat.y+dropDepth(fallTime)-dropScroll(fallTime);
+ const x=X,y=Y+cat.y;
  for(let k=0;k<9;k++){
    const xx=x+(k%2?1:-1)*(12+k%4*2);
    const yy=y-14-(k*13+u*120)%39;
@@ -2166,29 +2166,28 @@ function draw(){
   if(mode==='home'){title('ТОММИ',H*(H>=W?.225:winter?.198:.211),a);title('НА КРЫШАХ',H*(H>=W?.346:winter?.36:.373),b,true)}
   rect(0,H*.88,W,H*.12,'#11122d77')
  }else{
-  const falling=fell&&mode==='play',u=falling?fallTime/fallDuration:0;
-  const roofLine=Y-round(fell?dropScroll(fallTime):cat.scroll||0);
+  const falling=fell&&mode==='play',u=falling?min(1,max(0,cat.y/(H-Y+30))):0;
   for(let p of platforms){
    let x=p.x-dist+X;
    if(x>W+4||x+p.w<0)continue;
-   surface(p,x,roofLine+p.y);
-   if(winter)snowcap(x,roofLine+p.y,p.w,p.n);
+   surface(p,x,Y+p.y);
+   if(winter)snowcap(x,Y+p.y,p.w,p.n);
   }
   for(let ev of points){
     let x=ev.x-dist+X;if(x<-110||x>W+120)continue;
-    if(ev.kind)hazard(ev,x,roofLine+ev.floor.y);
+    if(ev.kind)hazard(ev,x,Y+ev.floor.y);
     if(ev.k==='D'){
      for(let t of [-.15,.29]){
-      let pos=X+ev.edge+(ev.v||velocity)*t-dist,yy=roofLine+ev.y-(t<0?5:41)+sin(clock*5)*1.4;
+      let pos=X+ev.edge+(ev.v||velocity)*t-dist,yy=Y+ev.y-(t<0?5:41)+sin(clock*5)*1.4;
       glow(pos,yy,13,'#32fff9df');
       for(let i=0;i<5;i++){rect(pos-i,yy+i,2,2,'#96ffff');rect(pos+i,yy+i,2,2,'#96ffff')}
      }
     }
   }
   if(stage&&finish-dist+X<W+4)flag(finish-dist+X,Y+platforms.at(-1).y);
-  for(let f of golds)if(!f.taken&&f.x-dist+X<W+10)(f.life?drawLife:f.rare?packet:gold)(f.x-dist+X,roofLine+f.y+sin(clock*4+f.x)*1.4);
+  for(let f of golds)if(!f.taken&&f.x-dist+X<W+10)(f.life?drawLife:f.rare?packet:gold)(f.x-dist+X,Y+f.y+sin(clock*4+f.x)*1.4);
   if(bubble&&!falling){
-   let x=X+1,y=round(roofLine+cat.y-11);
+   let x=X+1,y=round(Y+cat.y-11);
    if(stage){
      disc(x,y,18,'#77ffff77');disc(x,y,17,'#65baff33');star(x+11,y-13,'#c5ffff')
    }else{
@@ -2202,8 +2201,8 @@ function draw(){
   }
   if(winter&&cat.ground&&mode==='play')powder();
   if(falling)drawDrop(u);
-  else if(!fell&&(cat.escapeSpeed||protection<=0||floor(clock*12)%2===0||mode!=='play'))drawCat(X,roofLine+cat.y-(winter&&cat.ground?3:1),1);
-  for(let p of particles)rect(X+p.x,roofLine+p.y,2,2,p.c);
+  else if(!fell&&(cat.liftGravity||protection<=0||floor(clock*12)%2===0||mode!=='play'))drawCat(X,Y+cat.y-(winter&&cat.ground?3:1),1);
+  for(let p of particles)rect(X+p.x,Y+p.y,2,2,p.c);
   if(flash>0&&mode==='play')rect(0,0,W,H,'#ff546a40');
  }
  if(!winter)for(let i=0;i<W/6;i++){
